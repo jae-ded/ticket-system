@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getAppSettings, buildThemeCss } from "@/lib/app-settings";
 import { BrandingProvider } from "@/components/shared/branding-provider";
+import { SeasonalThemeEffects } from "@/components/shared/seasonal-theme-effects";
 
 export const instant = false;
 
@@ -29,9 +30,15 @@ export default async function PublicLayout({
     <BrandingProvider value={settings}>
       <style
         dangerouslySetInnerHTML={{
-          __html: buildThemeCss(settings.primary_color, settings.font_family, settings.font_size),
+          __html: buildThemeCss(
+            settings.primary_color,
+            settings.font_family,
+            settings.font_size,
+            settings.seasonal_theme
+          ),
         }}
       />
+      <SeasonalThemeEffects theme={settings.seasonal_theme} />
       <div className="min-h-screen flex flex-col">{children}</div>
     </BrandingProvider>
   );

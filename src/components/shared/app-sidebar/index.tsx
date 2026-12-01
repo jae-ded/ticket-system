@@ -23,6 +23,10 @@ import {
 } from "lucide-react";
 import { useBranding } from "@/components/shared/branding-provider";
 import {
+  SeasonalAvatarHat,
+  SeasonalSidebarGarland,
+} from "@/components/shared/seasonal-decorations";
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -455,18 +459,21 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
           href="/dashboard"
           className="flex items-center gap-3"
         >
-          <div
-            className={`flex size-9 items-center justify-center overflow-hidden rounded-xl ${
-              branding.logo_url
-                ? ""
-                : "bg-primary text-primary-foreground shadow-md shadow-primary/25"
-            }`}
-          >
-            {branding.logo_url ? (
-              <img src={branding.logo_url} alt={branding.project_name} className="size-full object-contain" />
-            ) : (
-              <Layers className="size-5" />
-            )}
+          <div className="relative shrink-0">
+            <SeasonalAvatarHat size="md" />
+            <div
+              className={`flex size-9 items-center justify-center overflow-hidden rounded-xl ${
+                branding.logo_url
+                  ? ""
+                  : "bg-primary text-primary-foreground shadow-md shadow-primary/25"
+              }`}
+            >
+              {branding.logo_url ? (
+                <img src={branding.logo_url} alt={branding.project_name} className="size-full object-contain" />
+              ) : (
+                <Layers className="size-5" />
+              )}
+            </div>
           </div>
           <div className="flex flex-col min-w-0">
             <span className="font-heading text-sm font-bold tracking-tight text-sidebar-foreground truncate">
@@ -490,6 +497,8 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
           />
         </div>
       </SidebarHeader>
+
+      <SeasonalSidebarGarland />
 
       {/* Modules List */}
       <SidebarContent>

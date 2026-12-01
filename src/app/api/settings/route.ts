@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getAppSettings, isValidHex } from "@/lib/app-settings";
+import { isValidSeasonalTheme } from "@/lib/seasonal-themes";
 
 export async function GET() {
   const settings = await getAppSettings();
@@ -36,6 +38,9 @@ export async function PUT(request: NextRequest) {
     const landingSubtitle = String(body.landingSubtitle ?? "").trim().slice(0, 40);
     const fontFamily = String(body.fontFamily ?? "geist").trim();
     const fontSize = String(body.fontSize ?? "normal").trim();
+    const seasonalTheme = isValidSeasonalTheme(body.seasonalTheme)
+      ? body.seasonalTheme
+      : "none";
 
     if (!projectName) {
       return NextResponse.json({ error: "Project name is required" }, { status: 400 });
@@ -54,6 +59,7 @@ export async function PUT(request: NextRequest) {
         landing_subtitle: landingSubtitle,
         font_family: fontFamily,
         font_size: fontSize,
+        seasonal_theme: seasonalTheme,
         updated_at: new Date().toISOString(),
       })
       .eq("id", 1);
@@ -61,6 +67,9 @@ export async function PUT(request: NextRequest) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    revalidateTag("app-settings", "max");
+    revalidatePath("/", "layout");
 
     return NextResponse.json({ success: true });
   } catch {

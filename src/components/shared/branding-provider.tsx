@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { SeasonalThemeId } from "@/lib/seasonal-themes";
 
 export interface Branding {
   project_name: string;
@@ -10,6 +11,7 @@ export interface Branding {
   landing_subtitle: string;
   font_family?: string;
   font_size?: string;
+  seasonal_theme?: SeasonalThemeId;
 }
 
 const BrandingContext = createContext<Branding>({
@@ -20,6 +22,7 @@ const BrandingContext = createContext<Branding>({
   landing_subtitle: "Supabase Edition",
   font_family: "geist",
   font_size: "normal",
+  seasonal_theme: "none",
 });
 
 export function BrandingProvider({
