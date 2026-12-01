@@ -14,6 +14,7 @@ import { LogOut, User, Sun, Moon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/components/shared/theme-provider";
 import { NotificationBell } from "@/components/shared/notification-bell";
+import { SeasonalAvatarHat } from "@/components/shared/seasonal-decorations";
 import { createClient } from "@/lib/supabase/client";
 
 export interface HeaderUser {
@@ -63,12 +64,15 @@ export function NavUser({ user }: { user: HeaderUser }) {
 
       <DropdownMenu>
         <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-lg p-1.5 outline-none hover:bg-muted/60 transition-colors cursor-pointer">
-        <Avatar className="size-8 rounded-full border border-border">
-          <AvatarImage src={user.avatar} alt={user.name} />
-          <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
+        <div className="relative shrink-0">
+          <SeasonalAvatarHat size="sm" />
+          <Avatar className="size-8 rounded-full border border-border">
+            <AvatarImage src={user.avatar} alt={user.name} />
+            <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+        </div>
         <div className="hidden sm:flex flex-col text-left">
           <span className="text-xs font-semibold leading-tight truncate max-w-[140px]">
             {user.name}

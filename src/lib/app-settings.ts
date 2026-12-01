@@ -1,4 +1,10 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { cacheTag } from "next/cache";
+import {
+  buildSeasonalThemeCss,
+  isValidSeasonalTheme,
+  type SeasonalThemeId,
+} from "@/lib/seasonal-themes";
 
 export interface AppSettings {
   project_name: string;
@@ -8,6 +14,7 @@ export interface AppSettings {
   landing_subtitle: string;
   font_family: string;
   font_size: string;
+  seasonal_theme: SeasonalThemeId;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -18,6 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   landing_subtitle: "Supabase Edition",
   font_family: "geist",
   font_size: "normal",
+  seasonal_theme: "none",
 };
 
 export const FONT_STYLE_MAP: Record<string, string> = {
@@ -50,17 +58,19 @@ export function getContrastForeground(hex: string) {
   return luminance > 0.45 ? "#111111" : "#ffffff";
 }
 
-/** CSS that overrides primary-related design tokens, font family, and font size. */
+/** CSS that overrides primary-related design tokens, font family, font size, and seasonal theme. */
 export function buildThemeCss(
   hex: string,
   fontFamilyKey: string = "geist",
-  fontSizeKey: string = "normal"
+  fontSizeKey: string = "normal",
+  seasonalTheme: SeasonalThemeId = "none"
 ) {
   const fg = getContrastForeground(hex);
   const fontFamilyCss = FONT_STYLE_MAP[fontFamilyKey] || FONT_STYLE_MAP.geist;
   const fontSizeCss = FONT_SIZE_MAP[fontSizeKey]?.root || FONT_SIZE_MAP.normal.root;
+  const seasonalCss = buildSeasonalThemeCss(seasonalTheme);
 
-  return `
+  const baseCss = `
 html:root {
   font-size: ${fontSizeCss};
   --primary: ${hex};
@@ -93,10 +103,13 @@ html.dark {
   --sidebar-ring: color-mix(in oklch, ${hex} 78%, white);
   --chart-1: color-mix(in oklch, ${hex} 78%, white);
 }`;
+
+  return seasonalCss ? `${baseCss}\n${seasonalCss}` : baseCss;
 }
 
 export async function getAppSettings(): Promise<AppSettings> {
   "use cache";
+  cacheTag("app-settings");
   try {
     const supabase = createSupabaseClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -105,7 +118,7 @@ export async function getAppSettings(): Promise<AppSettings> {
     const { data } = await supabase
       .from("app_settings")
       .select(
-        "project_name, logo_url, primary_color, sidebar_subtitle, landing_subtitle, font_family, font_size"
+        "project_name, logo_url, primary_color, sidebar_subtitle, landing_subtitle, font_family, font_size, seasonal_theme"
       )
       .eq("id", 1)
       .single();
@@ -119,6 +132,9 @@ export async function getAppSettings(): Promise<AppSettings> {
       landing_subtitle: data.landing_subtitle ?? DEFAULT_SETTINGS.landing_subtitle,
       font_family: data.font_family || DEFAULT_SETTINGS.font_family,
       font_size: data.font_size || DEFAULT_SETTINGS.font_size,
+      seasonal_theme: isValidSeasonalTheme(data.seasonal_theme)
+        ? data.seasonal_theme
+        : DEFAULT_SETTINGS.seasonal_theme,
     };
   } catch {
     return DEFAULT_SETTINGS;

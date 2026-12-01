@@ -33,9 +33,29 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { Separator } from "@/components/ui/separator";
-import { BrandLogo, BrandSubtitle, ProjectName } from "@/components/shared/branding-provider";
+import {
+  BrandLogo,
+  BrandSubtitle,
+  ProjectName,
+  useBranding,
+} from "@/components/shared/branding-provider";
+import {
+  SeasonalAvatarHat,
+  SeasonalSidebarGarland,
+} from "@/components/shared/seasonal-decorations";
+import { getSeasonalThemeConfig, type SeasonalThemeId } from "@/lib/seasonal-themes";
 import { AuthDialog } from "@/modules/auth/components/auth-dialog";
 import { formatDistanceToNow } from "date-fns";
+
+const SEASONAL_GREETINGS: Record<Exclude<SeasonalThemeId, "none">, string> = {
+  new_year: "Happy New Year!",
+  lunar_new_year: "Kung Hei Fat Choi!",
+  valentines: "Happy Valentine’s Day!",
+  holy_week_easter: "Blessed Holy Week & Happy Easter!",
+  independence_day: "Maligayang Araw ng Kalayaan!",
+  halloween: "Happy Halloween!",
+  christmas: "Merry Christmas & Happy Holidays!",
+};
 
 function getRelativeTime(dateString: string) {
   try {
@@ -56,6 +76,14 @@ export function PublicLandingView({
 }: PublicLandingViewProps) {
   const searchParams = useSearchParams();
   const authParam = searchParams?.get("auth");
+  const { seasonal_theme } = useBranding();
+  const activeSeasonalConfig = seasonal_theme
+    ? getSeasonalThemeConfig(seasonal_theme)
+    : null;
+  const seasonalGreeting =
+    seasonal_theme && seasonal_theme !== "none"
+      ? SEASONAL_GREETINGS[seasonal_theme]
+      : null;
 
   const [authModalOpen, setAuthModalOpen] = useState(
     authParam === "login" || authParam === "register"
@@ -95,10 +123,13 @@ export function PublicLandingView({
       <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/80 backdrop-blur-md">
         <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
-            <BrandLogo
-              className="size-9 rounded-xl ring-0"
-              fallback={<LifeBuoy className="size-5" />}
-            />
+            <div className="relative shrink-0">
+              <SeasonalAvatarHat size="md" />
+              <BrandLogo
+                className="size-9 rounded-xl ring-0"
+                fallback={<LifeBuoy className="size-5" />}
+              />
+            </div>
             <div className="flex flex-col">
               <span className="font-heading text-lg font-bold tracking-tight leading-tight">
                 <ProjectName />
@@ -138,16 +169,34 @@ export function PublicLandingView({
             </Button>
           </div>
         </div>
+
+        {/* Bespoke Seasonal Header Banner */}
+        {activeSeasonalConfig && (
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <SeasonalSidebarGarland />
+          </div>
+        )}
       </header>
 
       <main className="flex-1">
         {/* Hero Section */}
         <section className="relative pt-20 pb-16 md:pt-28 md:pb-24">
           <div className="container mx-auto flex max-w-5xl flex-col items-center px-4 text-center sm:px-6">
-            <Badge variant="outline" className="mb-6 gap-1.5 py-1 px-3.5 text-xs font-semibold shadow-xs">
-              <Sparkles className="size-3.5 text-primary" />
-              <span>Unified Multi-Role Issue Tracking</span>
-            </Badge>
+            <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+              {seasonalGreeting && (
+                <Badge
+                  variant="default"
+                  className="gap-1.5 py-1 px-3.5 text-xs font-semibold shadow-sm"
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>{seasonalGreeting}</span>
+                </Badge>
+              )}
+              <Badge variant="outline" className="gap-1.5 py-1 px-3.5 text-xs font-semibold shadow-xs">
+                <Sparkles className="size-3.5 text-primary" />
+                <span>Unified Multi-Role Issue Tracking</span>
+              </Badge>
+            </div>
 
             <h1 className="max-w-4xl font-heading text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
               Resolution at lightspeed.
@@ -480,6 +529,13 @@ export function PublicLandingView({
         <section className="py-16">
           <div className="container mx-auto max-w-5xl px-4 sm:px-6">
             <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-8 text-center sm:p-12">
+              {activeSeasonalConfig && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1"
+                  style={{ background: activeSeasonalConfig.topBarGradient }}
+                />
+              )}
               <div className="relative z-10 mx-auto max-w-2xl space-y-4">
                 <h2 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
                   Ready to upgrade your support workflow?

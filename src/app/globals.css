@@ -131,3 +131,124 @@
     @apply font-sans;
   }
 }
+
+@keyframes seasonal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(-12px, 110vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes seasonal-rise {
+  0% {
+    transform: translate3d(0, 108vh, 0) scale(0.9);
+  }
+  50% {
+    transform: translate3d(-16px, 50vh, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(14px, -12vh, 0) scale(0.95);
+  }
+}
+
+.seasonal-particle {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-fall {
+  animation-name: seasonal-fall;
+}
+
+.seasonal-rise {
+  animation-name: seasonal-rise;
+}
+
+@keyframes seasonal-twinkle {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.seasonal-twinkle {
+  animation: seasonal-twinkle 2.2s ease-in-out infinite;
+}
+
+@keyframes seasonal-sway {
+  0%, 100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+.seasonal-sway {
+  transform-origin: top center;
+  animation: seasonal-sway 3.6s ease-in-out infinite;
+}
+
+@keyframes seasonal-burst {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.seasonal-burst {
+  transform-origin: center;
+  animation: seasonal-burst 2.6s ease-in-out infinite;
+}
+
+@keyframes seasonal-firework {
+  0% {
+    opacity: 0;
+    transform: scale(0.15) rotate(0deg);
+  }
+  18% {
+    opacity: 0.72;
+    transform: scale(0.95) rotate(12deg);
+  }
+  42% {
+    opacity: 0.55;
+    transform: scale(1.2) rotate(22deg);
+  }
+  65%, 100% {
+    opacity: 0;
+    transform: scale(1.38) rotate(30deg);
+  }
+}
+
+.seasonal-firework {
+  position: absolute;
+  will-change: transform, opacity;
+  animation-name: seasonal-firework;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-twinkle,
+  .seasonal-sway,
+  .seasonal-burst,
+  .seasonal-firework {
+    animation: none;
+  }
+}

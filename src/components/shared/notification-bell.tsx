@@ -250,26 +250,33 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
       document.title = cleanTitle;
     }
 
-    // 2. Update Favicon with a red badge dot
-    const faviconLink = (document.querySelector("link[rel*='icon']") as HTMLLinkElement) || null;
-    const originalHref = faviconLink?.dataset.originalHref || faviconLink?.href || "/favicon.ico";
+    // 2. Update Favicon with a red badge dot (never remove React-managed <link> nodes)
+    let cancelled = false;
+    const baseFavicon = document.querySelector(
+      "link[rel*='icon']:not([data-dynamic-favicon])"
+    ) as HTMLLinkElement | null;
+    const originalHref = baseFavicon?.href || "/favicon.ico";
 
-    if (faviconLink && !faviconLink.dataset.originalHref) {
-      faviconLink.dataset.originalHref = originalHref;
-    }
+    const removeDynamicFavicons = () => {
+      document
+        .querySelectorAll("link[data-dynamic-favicon='true']")
+        .forEach((el) => el.parentNode?.removeChild(el));
+    };
 
-    const setFaviconHref = (href: string) => {
-      const existing = document.querySelectorAll("link[rel*='icon']");
+    const setDynamicFaviconHref = (href: string) => {
+      if (cancelled) return;
+      removeDynamicFavicons();
       const newLink = document.createElement("link");
-      newLink.rel = "shortcut icon";
+      newLink.rel = "icon";
       newLink.type = "image/png";
+      newLink.dataset.dynamicFavicon = "true";
       newLink.href = href;
-      existing.forEach((el) => el.remove());
       document.head.appendChild(newLink);
     };
 
     if (unreadCount > 0) {
       const drawBadgeOnCanvas = (baseImg?: HTMLImageElement) => {
+        if (cancelled) return;
         try {
           const canvas = document.createElement("canvas");
           canvas.width = 32;
@@ -299,7 +306,7 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
           ctx.fillStyle = "#ef4444"; // red-500
           ctx.fill();
 
-          setFaviconHref(canvas.toDataURL("image/png"));
+          setDynamicFaviconHref(canvas.toDataURL("image/png"));
         } catch {
           // ignore canvas taint errors
         }
@@ -313,8 +320,12 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
       img.onerror = () => drawBadgeOnCanvas();
       img.src = originalHref;
     } else {
-      setFaviconHref(originalHref);
+      removeDynamicFavicons();
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [unreadCount, pathname]);
 
   useEffect(() => {
