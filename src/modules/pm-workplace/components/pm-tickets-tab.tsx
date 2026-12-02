@@ -830,6 +830,21 @@ export function PmTicketsTab() {
               </CardContent>
 
               <CardFooter className="shrink-0 flex flex-col gap-2 border-t border-border p-4 bg-muted/20">
+                {/* Direct PM Resolution (same logic as Dev Mark as Resolved) */}
+                {(selectedTicket.status === "OPEN" ||
+                  selectedTicket.status === "CONFIRMED_BUG" ||
+                  selectedTicket.status === "IN_DEVELOPMENT") && (
+                  <Button
+                    size="sm"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                    disabled={submitting}
+                    onClick={() => handleUpdateStatus("RESOLVED")}
+                  >
+                    <CheckCircle2 className="size-3.5 mr-1.5" />
+                    Mark as Resolved
+                  </Button>
+                )}
+
                 {/* 1. When ticket is newly OPEN */}
                 {selectedTicket.status === "OPEN" && (
                   <div className="grid grid-cols-2 gap-2 w-full">
@@ -841,7 +856,7 @@ export function PmTicketsTab() {
                       onClick={() => handleUpdateStatus("CONFIRMED_BUG")}
                     >
                       <CheckCircle2 className="size-3.5 mr-1" />
-                      Confirm Bug
+                      Acknowledge
                     </Button>
                     <Button
                       variant="outline"

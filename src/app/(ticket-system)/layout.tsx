@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAppSettings, buildThemeCss } from "@/lib/app-settings";
 import { BrandingProvider } from "@/components/shared/branding-provider";
 import { SeasonalThemeEffects } from "@/components/shared/seasonal-theme-effects";
+import { SeasonalLoginShowcase } from "@/components/shared/seasonal-login-showcase";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -65,6 +66,7 @@ export default async function TicketSystemLayout({
         }}
       />
       <SeasonalThemeEffects theme={settings.seasonal_theme} />
+      <SeasonalLoginShowcase theme={settings.seasonal_theme} />
       <SidebarProvider>
         <div className="flex h-screen w-full overflow-hidden bg-background">
           <AppSidebar user={headerUser} />

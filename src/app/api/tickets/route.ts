@@ -24,8 +24,10 @@ export async function GET() {
       .select("*, system_types(name), profiles:client_id(full_name, email)")
       .order("created_at", { ascending: false });
 
-    // If not ADMIN, only return tickets created by the logged-in user
-    if (!isAdmin) {
+    // If ADMIN, hide admin-hidden tickets; if not ADMIN, only return tickets created by the logged-in user
+    if (isAdmin) {
+      query = query.eq("is_hidden_for_admin", false);
+    } else {
       query = query.eq("client_id", user.id);
     }
 

@@ -10,12 +10,24 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Dev sees bugs assigned to them or unassigned confirmed bugs
-    const { data: tickets, error } = await supabase
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    // Dev sees bugs assigned to them; Admin hides tickets flagged as is_hidden_for_admin
+    let query = supabase
       .from("tickets")
       .select("*, system_types(name), profiles:client_id(full_name, email)")
       .eq("assigned_dev_id", user.id)
       .order("created_at", { ascending: false });
+
+    if (profile?.role === "ADMIN") {
+      query = query.eq("is_hidden_for_admin", false);
+    }
+
+    const { data: tickets, error } = await query;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
