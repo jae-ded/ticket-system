@@ -11,16 +11,15 @@ interface ParticleSpec {
   variant: number;
 }
 
-// Deterministic particle layout (SSR-safe, no hydration mismatch)
+// Lightweight deterministic particle layout (7 GPU-composited particles for zero lag)
 const PARTICLES: ParticleSpec[] = [
-  { left: "7%", size: 12, duration: "14s", delay: "0s", opacity: 0.2, variant: 0 },
-  { left: "19%", size: 15, duration: "17s", delay: "-5s", opacity: 0.16, variant: 1 },
-  { left: "32%", size: 11, duration: "15s", delay: "-9s", opacity: 0.19, variant: 2 },
-  { left: "46%", size: 14, duration: "19s", delay: "-2s", opacity: 0.15, variant: 0 },
-  { left: "59%", size: 12, duration: "16s", delay: "-11s", opacity: 0.18, variant: 1 },
-  { left: "73%", size: 15, duration: "18s", delay: "-6s", opacity: 0.16, variant: 2 },
-  { left: "86%", size: 11, duration: "13s", delay: "-3s", opacity: 0.2, variant: 0 },
-  { left: "94%", size: 13, duration: "16s", delay: "-8s", opacity: 0.17, variant: 1 },
+  { left: "6%", size: 15, duration: "15s", delay: "0s", opacity: 0.38, variant: 0 },
+  { left: "21%", size: 18, duration: "18s", delay: "-6s", opacity: 0.32, variant: 1 },
+  { left: "37%", size: 14, duration: "16s", delay: "-11s", opacity: 0.36, variant: 2 },
+  { left: "53%", size: 17, duration: "19s", delay: "-3s", opacity: 0.34, variant: 0 },
+  { left: "69%", size: 15, duration: "15s", delay: "-9s", opacity: 0.36, variant: 1 },
+  { left: "83%", size: 18, duration: "17s", delay: "-4s", opacity: 0.32, variant: 2 },
+  { left: "94%", size: 14, duration: "16s", delay: "-12s", opacity: 0.36, variant: 0 },
 ];
 
 const THEME_ATMOSPHERE: Record<

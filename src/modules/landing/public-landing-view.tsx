@@ -41,6 +41,7 @@ import {
 } from "@/components/shared/branding-provider";
 import {
   SeasonalAvatarHat,
+  SeasonalBrandTitleFrame,
   SeasonalSidebarGarland,
 } from "@/components/shared/seasonal-decorations";
 import { getSeasonalThemeConfig, type SeasonalThemeId } from "@/lib/seasonal-themes";
@@ -130,14 +131,14 @@ export function PublicLandingView({
                 fallback={<LifeBuoy className="size-5" />}
               />
             </div>
-            <div className="flex flex-col">
+            <SeasonalBrandTitleFrame>
               <span className="font-heading text-lg font-bold tracking-tight leading-tight">
                 <ProjectName />
               </span>
               <span className="text-[10px] text-muted-foreground font-mono tracking-wider uppercase">
                 <BrandSubtitle variant="landing" />
               </span>
-            </div>
+            </SeasonalBrandTitleFrame>
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm font-medium md:flex">

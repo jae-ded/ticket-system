@@ -252,3 +252,437 @@
     animation: none;
   }
 }
+
+/* ===== TikTok-Style Seasonal Login Showcase Animations ===== */
+
+@keyframes showcase-backdrop-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes showcase-title-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.72);
+    filter: blur(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06);
+    filter: blur(0px);
+  }
+  30%, 82% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+
+@keyframes showcase-glow-pulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+/* 1. Christmas: Santa & reindeer sleigh orbiting around the Christmas tree */
+@keyframes santa-orbit {
+  0% {
+    transform: translate3d(-175px, 28px, 0) scale(0.75) scaleX(1);
+    z-index: 30;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate3d(0px, 56px, 0) scale(1.12) scaleX(1);
+    z-index: 30;
+  }
+  49% {
+    transform: translate3d(175px, 14px, 0) scale(0.82) scaleX(1);
+    z-index: 30;
+  }
+  50% {
+    transform: translate3d(175px, 10px, 0) scale(0.72) scaleX(-1);
+    z-index: 10;
+  }
+  75% {
+    transform: translate3d(0px, -46px, 0) scale(0.62) scaleX(-1);
+    z-index: 10;
+  }
+  96% {
+    transform: translate3d(-175px, 18px, 0) scale(0.74) scaleX(-1);
+    z-index: 10;
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-175px, 28px, 0) scale(0.75) scaleX(1);
+    z-index: 30;
+    opacity: 0;
+  }
+}
+
+/* 2. Halloween: Witch swooping across the spooky castle & moon */
+@keyframes witch-swoop {
+  0% {
+    transform: translate3d(-260px, 65px, 0) rotate(-14deg) scale(0.78);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  38% {
+    transform: translate3d(-30px, -42px, 0) rotate(-6deg) scale(1.08);
+    opacity: 1;
+  }
+  68% {
+    transform: translate3d(125px, -18px, 0) rotate(8deg) scale(1.02);
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(275px, -78px, 0) rotate(-10deg) scale(0.82);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(320px, -95px, 0) rotate(-14deg) scale(0.72);
+    opacity: 0;
+  }
+}
+
+@keyframes bat-flutter {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  20% { opacity: 0.95; }
+  50% { transform: translate3d(38px, -36px, 0) scale(1.05); }
+  100% {
+    transform: translate3d(90px, -85px, 0) scale(0.8);
+    opacity: 0;
+  }
+}
+
+/* 3. Independence Day: Flag wave & sunbeam spin */
+@keyframes ph-flag-billow {
+  0%, 100% {
+    transform: skewY(-2deg) scaleX(1);
+  }
+  50% {
+    transform: skewY(2.5deg) scaleX(0.96);
+  }
+}
+
+@keyframes sunbeam-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* 4. Chinese New Year: Dragon flying around middle then breathing fire */
+@keyframes dragon-flight {
+  0% {
+    transform: translate3d(-240px, -45px, 0) rotate(-10deg) scale(0.72);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  30% {
+    transform: translate3d(65px, -55px, 0) rotate(8deg) scale(1.02);
+  }
+  48% {
+    transform: translate3d(-38px, 6px, 0) rotate(-3deg) scale(1.08);
+  }
+  78% {
+    transform: translate3d(-28px, -2px, 0) rotate(-2deg) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(240px, -75px, 0) rotate(-14deg) scale(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes dragon-fire-breath {
+  0%, 44% {
+    opacity: 0;
+    transform: scaleX(0.1) scaleY(0.4);
+  }
+  52% {
+    opacity: 1;
+    transform: scaleX(1.05) scaleY(1.1);
+  }
+  74% {
+    opacity: 0.95;
+    transform: scaleX(1.25) scaleY(1.22);
+  }
+  86%, 100% {
+    opacity: 0;
+    transform: scaleX(1.45) scaleY(0.7);
+  }
+}
+
+/* 5. Easter: Bunny jumping playfully around two giant Easter eggs */
+@keyframes bunny-hop-around {
+  0% {
+    transform: translate3d(-165px, 48px, 0) scaleX(1) scaleY(0.84);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+    transform: translate3d(-150px, 48px, 0) scaleX(1.12) scaleY(0.82);
+  }
+  20% {
+    transform: translate3d(-85px, -74px, 0) scaleX(0.92) scaleY(1.14) rotate(-10deg);
+  }
+  32% {
+    transform: translate3d(-12px, 48px, 0) scaleX(1.15) scaleY(0.8) rotate(3deg);
+  }
+  46% {
+    transform: translate3d(72px, -82px, 0) scaleX(0.92) scaleY(1.14) rotate(-8deg);
+  }
+  58% {
+    transform: translate3d(150px, 48px, 0) scaleX(1.15) scaleY(0.8) rotate(3deg);
+  }
+  62% {
+    transform: translate3d(150px, 48px, 0) scaleX(-1.12) scaleY(0.82);
+  }
+  76% {
+    transform: translate3d(52px, -78px, 0) scaleX(-0.92) scaleY(1.14) rotate(-10deg);
+  }
+  88% {
+    transform: translate3d(-44px, 48px, 0) scaleX(-1.14) scaleY(0.8) rotate(3deg);
+  }
+  96% {
+    transform: translate3d(-120px, -40px, 0) scaleX(-0.95) scaleY(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-165px, 48px, 0) scaleX(-1) scaleY(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes egg-wobble {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+/* 6. New Year: Dramatic multi-burst fireworks */
+@keyframes ny-showcase-fw {
+  0% {
+    opacity: 0;
+    transform: scale(0.1) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.05) rotate(14deg);
+  }
+  52% {
+    opacity: 0.85;
+    transform: scale(1.32) rotate(26deg);
+  }
+  80%, 100% {
+    opacity: 0;
+    transform: scale(1.55) rotate(36deg);
+  }
+}
+
+/* 7. Valentine's Day: Cupid arrow shot -> impact -> big pulsing heart */
+@keyframes cupid-entrance {
+  0% {
+    opacity: 0;
+    transform: translate3d(-60px, 16px, 0) scale(0.8);
+  }
+  15%, 52% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  70%, 100% {
+    opacity: 0;
+    transform: translate3d(-25px, -18px, 0) scale(0.92);
+  }
+}
+
+@keyframes cupid-arrow-shot {
+  0%, 24% {
+    opacity: 0;
+    transform: translate3d(-135px, 8px, 0) scale(0.85);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(-120px, 6px, 0) scale(1);
+  }
+  44% {
+    opacity: 1;
+    transform: translate3d(0px, 0px, 0) scale(1.05);
+  }
+  49%, 100% {
+    opacity: 0;
+    transform: translate3d(14px, -2px, 0) scale(1.1);
+  }
+}
+
+@keyframes target-heart-prehit {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  14%, 42% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  46%, 100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes big-heart-bloom {
+  0%, 40% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  49% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  56% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  63% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  69% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  77% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  84% {
+    opacity: 1;
+    transform: scale(0.99);
+  }
+  92% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes impact-ring {
+  0%, 42% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  48% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+  72%, 100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.animate-showcase-backdrop {
+  animation: showcase-backdrop-in 0.35s ease-out forwards;
+}
+.animate-showcase-title {
+  animation: showcase-title-pop 5.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-showcase-glow {
+  animation: showcase-glow-pulse 2.4s ease-in-out infinite;
+}
+.animate-santa-orbit {
+  animation: santa-orbit 5.2s ease-in-out infinite;
+}
+.animate-witch-swoop {
+  animation: witch-swoop 5.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+.animate-bat-flutter {
+  animation: bat-flutter 3.4s ease-out infinite;
+}
+.animate-ph-flag {
+  transform-origin: left center;
+  animation: ph-flag-billow 2.2s ease-in-out infinite;
+}
+.animate-sunbeam-spin {
+  transform-origin: center;
+  animation: sunbeam-spin 18s linear infinite;
+}
+.animate-dragon-flight {
+  animation: dragon-flight 5.4s ease-in-out forwards;
+}
+.animate-dragon-fire {
+  transform-origin: left center;
+  animation: dragon-fire-breath 5.4s ease-out forwards;
+}
+.animate-bunny-hop {
+  animation: bunny-hop-around 5.2s ease-in-out forwards;
+}
+.animate-egg-wobble {
+  transform-origin: bottom center;
+  animation: egg-wobble 2.2s ease-in-out infinite;
+}
+.animate-ny-fw {
+  transform-origin: center;
+  animation: ny-showcase-fw 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.animate-cupid {
+  animation: cupid-entrance 5.4s ease-out forwards;
+}
+.animate-cupid-arrow {
+  animation: cupid-arrow-shot 5.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.animate-target-heart {
+  animation: target-heart-prehit 5.4s ease-out forwards;
+}
+.animate-big-heart {
+  animation: big-heart-bloom 5.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-impact-ring {
+  animation: impact-ring 5.4s ease-out forwards;
+}
+
+@keyframes showcase-3d-float {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) rotateX(16deg) rotateY(-14deg) scale(0.76);
+  }
+  18% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(4deg) rotateY(6deg) scale(1.03);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(-3deg) rotateY(-6deg) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(3deg) rotateY(4deg) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1100px) rotateX(-6deg) rotateY(0deg) scale(0.95);
+  }
+}
+
+.animate-showcase-3d-float {
+  animation: showcase-3d-float 5.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

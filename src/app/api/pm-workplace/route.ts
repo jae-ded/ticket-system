@@ -42,6 +42,11 @@ export async function GET() {
       query = query.in("system_type_id", assignedSystemIds);
     }
 
+    // Admin-hidden tickets are hidden strictly on Admin side (PM & DEV unaffected)
+    if (profile?.role === "ADMIN") {
+      query = query.eq("is_hidden_for_admin", false);
+    }
+
     const { data: tickets, error } = await query;
 
     // Fetch this PM's saved developers

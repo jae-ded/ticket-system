@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { LifeBuoy, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import { BrandLogo, ProjectName } from "@/components/shared/branding-provider";
+import { SEASONAL_LOGIN_SHOWCASE_KEY } from "@/components/shared/seasonal-login-showcase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,8 +66,9 @@ export function AuthForm() {
         } else {
           localStorage.removeItem("remembered_email");
         }
+        sessionStorage.setItem(SEASONAL_LOGIN_SHOWCASE_KEY, "1");
       } catch {
-        // LocalStorage catch
+        // Storage catch
       }
 
       const targetPath = data.redirectPath || "/dashboard";

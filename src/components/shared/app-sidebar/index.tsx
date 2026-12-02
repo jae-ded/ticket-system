@@ -24,6 +24,7 @@ import {
 import { useBranding } from "@/components/shared/branding-provider";
 import {
   SeasonalAvatarHat,
+  SeasonalBrandTitleFrame,
   SeasonalSidebarGarland,
 } from "@/components/shared/seasonal-decorations";
 import {
@@ -82,6 +83,12 @@ const adminSubItems = [
     href: "/admin-workplace?tab=group-chats",
     tab: "group-chats",
     icon: MessageSquare,
+  },
+  {
+    title: "Tickets",
+    href: "/admin-workplace?tab=tickets",
+    tab: "tickets",
+    icon: Ticket,
   },
 ];
 
@@ -475,14 +482,14 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
               )}
             </div>
           </div>
-          <div className="flex flex-col min-w-0">
+          <SeasonalBrandTitleFrame>
             <span className="font-heading text-sm font-bold tracking-tight text-sidebar-foreground truncate">
               {branding.project_name}
             </span>
             <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider">
               {branding.sidebar_subtitle}
             </span>
-          </div>
+          </SeasonalBrandTitleFrame>
         </Link>
 
         {/* Quick Search Bar */}

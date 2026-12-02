@@ -58,6 +58,8 @@ export async function GET(request: NextRequest) {
         if (assignedSystemIds.length > 0) {
           pmQuery = pmQuery.in("system_type_id", assignedSystemIds);
         }
+      } else if (role === "ADMIN") {
+        pmQuery = pmQuery.eq("is_hidden_for_admin", false);
       }
 
       const { count } = await pmQuery;
@@ -74,6 +76,8 @@ export async function GET(request: NextRequest) {
       // For Dev, filter to tickets assigned to this dev
       if (role === "DEV") {
         devQuery = devQuery.eq("assigned_dev_id", user.id);
+      } else if (role === "ADMIN") {
+        devQuery = devQuery.eq("is_hidden_for_admin", false);
       }
 
       const { count } = await devQuery;

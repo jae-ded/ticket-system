@@ -593,3 +593,318 @@ export function SeasonalSidebarGarland() {
     </div>
   );
 }
+
+/**
+ * Google-Doodle-style festive decoration wrapping around the Brand Title & Subtitle.
+ * Each of the 7 seasonal themes has its own unique artwork (including a coiling Dragon for Lunar New Year).
+ */
+export function SeasonalBrandTitleFrame({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { seasonal_theme } = useBranding();
+
+  if (!seasonal_theme || seasonal_theme === "none") {
+    return <div className="flex flex-col min-w-0">{children}</div>;
+  }
+
+  return (
+    <div className="relative flex flex-col min-w-0 px-1.5 py-1.5">
+      {/* 1. CHRISTMAS — Draped twinkling string lights above & below title (Google Doodle style) */}
+      {seasonal_theme === "christmas" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 18"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M4 12 Q24 4 42 11 Q62 17 82 9 Q104 3 124 11 Q136 14 146 8"
+              fill="none"
+              stroke="#3b82f6"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
+            {[
+              { cx: 18, cy: 8, c: "#38bdf8" },
+              { cx: 44, cy: 12, c: "#ef4444" },
+              { cx: 70, cy: 13, c: "#22c55e" },
+              { cx: 98, cy: 7, c: "#facc15" },
+              { cx: 124, cy: 12, c: "#ef4444" },
+              { cx: 142, cy: 8, c: "#22c55e" },
+            ].map((b, i) => (
+              <circle
+                key={i}
+                cx={b.cx}
+                cy={b.cy}
+                r="3.2"
+                fill={b.c}
+                className="seasonal-twinkle"
+                style={{
+                  animationDelay: `${i * 0.35}s`,
+                }}
+              />
+            ))}
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 18"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M4 7 Q28 15 52 8 Q78 2 104 11 Q126 16 146 7"
+              fill="none"
+              stroke="#3b82f6"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
+            {[
+              { cx: 16, cy: 11, c: "#facc15" },
+              { cx: 42, cy: 11, c: "#ef4444" },
+              { cx: 72, cy: 7, c: "#38bdf8" },
+              { cx: 102, cy: 12, c: "#22c55e" },
+              { cx: 132, cy: 11, c: "#facc15" },
+            ].map((b, i) => (
+              <circle
+                key={i}
+                cx={b.cx}
+                cy={b.cy}
+                r="3.2"
+                fill={b.c}
+                className="seasonal-twinkle"
+                style={{
+                  animationDelay: `${(i + 2) * 0.35}s`,
+                }}
+              />
+            ))}
+          </svg>
+        </>
+      )}
+
+      {/* 2. CHINESE / LUNAR NEW YEAR — Coiling Crimson & Gold Dragon wrapping around Title & Subtitle */}
+      {seasonal_theme === "lunar_new_year" && (
+        <>
+          {/* Top Dragon Spine + Roaring Dragon Head on the right */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 160 22"
+            className="pointer-events-none absolute -top-2.5 inset-x-0 h-5 w-full overflow-visible select-none"
+          >
+            {/* Coiling crimson-gold upper dragon body */}
+            <path
+              d="M4 15 Q26 5 52 12 Q82 19 112 9 Q124 5 134 10"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M4 15 Q26 5 52 12 Q82 19 112 9 Q124 5 134 10"
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+              strokeLinecap="round"
+            />
+            {/* Miniature Dragon Head at top-right */}
+            <g transform="translate(131, 2)">
+              {/* Golden Horns */}
+              <path d="M4 5 L0 0 M7 4 L7 -1" stroke="#facc15" strokeWidth="1.4" strokeLinecap="round" />
+              {/* Crimson Head */}
+              <path
+                d="M2 6 Q10 2 18 7 L20 11 L15 14 L3 13 Z"
+                fill="#dc2626"
+                stroke="#facc15"
+                strokeWidth="1"
+              />
+              {/* Glowing Eye */}
+              <circle cx="10" cy="7.5" r="1.5" fill="#fef08a" />
+              {/* Whisker */}
+              <path d="M18 9 Q23 6 26 9" fill="none" stroke="#fde047" strokeWidth="1" strokeLinecap="round" />
+            </g>
+          </svg>
+
+          {/* Bottom Dragon Tail Loop with Glowing Pearl */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 160 18"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M150 6 Q122 15 92 8 Q58 2 24 11"
+              fill="none"
+              stroke="#dc2626"
+              strokeWidth="3.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M150 6 Q122 15 92 8 Q58 2 24 11"
+              fill="none"
+              stroke="#facc15"
+              strokeWidth="1.4"
+              strokeDasharray="3 3"
+              strokeLinecap="round"
+            />
+            {/* Golden Flame Tail Fin + Glowing Pearl at bottom-left */}
+            <path d="M24 11 L12 7 L16 12 L11 16 L25 13 Z" fill="#facc15" />
+            <circle cx="19" cy="11.5" r="2.2" fill="#fef08a" className="seasonal-twinkle" />
+          </svg>
+        </>
+      )}
+
+      {/* 3. VALENTINE'S DAY — Swirling Rose Vine & Glowing Hearts */}
+      {seasonal_theme === "valentines" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M6 12 Q40 2 76 10 Q112 16 144 6"
+              fill="none"
+              stroke="#fb7185"
+              strokeWidth="1.3"
+              opacity="0.7"
+            />
+            <text x="26" y="10" fontSize="9" fill="#e11d48" className="seasonal-twinkle">♥</text>
+            <text x="80" y="12" fontSize="8" fill="#f472b6" className="seasonal-twinkle" style={{ animationDelay: "0.5s" }}>♥</text>
+            <text x="130" y="9" fontSize="9" fill="#e11d48" className="seasonal-twinkle" style={{ animationDelay: "1s" }}>♥</text>
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M6 6 Q42 15 80 8 Q116 2 144 11"
+              fill="none"
+              stroke="#f472b6"
+              strokeWidth="1.3"
+              opacity="0.7"
+            />
+            <text x="14" y="12" fontSize="8" fill="#fb7185" className="seasonal-twinkle" style={{ animationDelay: "0.3s" }}>♥</text>
+            <text x="108" y="11" fontSize="9" fill="#e11d48" className="seasonal-twinkle" style={{ animationDelay: "0.8s" }}>♥</text>
+          </svg>
+        </>
+      )}
+
+      {/* 4. HALLOWEEN — Corner Cobwebs, Tiny Bat & Spooky Glow */}
+      {seasonal_theme === "halloween" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M2 12 Q45 4 95 10 Q125 14 148 5"
+              fill="none"
+              stroke="#9333ea"
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
+              opacity="0.7"
+            />
+            {/* Mini Bat */}
+            <path
+              d="M126 8 C123 4, 118 4, 116 7 C119 7, 120 9, 122 10 C124 9, 125 8, 126 9 C127 8, 128 9, 130 10 C132 9, 133 7, 136 7 C134 4, 129 4, 126 8 Z"
+              fill="#7e22ce"
+            />
+            <circle cx="38" cy="8" r="2.2" fill="#f97316" className="seasonal-twinkle" />
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path
+              d="M4 6 Q55 15 105 7 Q130 4 146 11"
+              fill="none"
+              stroke="#f97316"
+              strokeWidth="1.2"
+              opacity="0.7"
+            />
+            <circle cx="88" cy="9" r="2.2" fill="#a855f7" className="seasonal-twinkle" />
+          </svg>
+        </>
+      )}
+
+      {/* 5. INDEPENDENCE DAY — Flowing Philippine Blue/Red Ribbons & 3 Golden Stars */}
+      {seasonal_theme === "independence_day" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 14"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-3.5 w-full overflow-visible select-none"
+          >
+            <path d="M4 10 Q45 3 95 9 T146 7" fill="none" stroke="#0038a8" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+            <circle cx="24" cy="7" r="2.3" fill="#fcd116" className="seasonal-twinkle" />
+            <circle cx="76" cy="7.5" r="2.6" fill="#fcd116" className="seasonal-twinkle" style={{ animationDelay: "0.4s" }} />
+            <circle cx="128" cy="8" r="2.3" fill="#fcd116" className="seasonal-twinkle" style={{ animationDelay: "0.8s" }} />
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 14"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-3.5 w-full overflow-visible select-none"
+          >
+            <path d="M4 5 Q45 12 95 6 T146 8" fill="none" stroke="#ce1126" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+          </svg>
+        </>
+      )}
+
+      {/* 6. HOLY WEEK / EASTER — Spring Lily Vine & Pastel Eggs */}
+      {seasonal_theme === "holy_week_easter" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path d="M4 11 Q42 3 82 10 Q118 15 146 6" fill="none" stroke="#8b5cf6" strokeWidth="1.4" opacity="0.7" />
+            <ellipse cx="32" cy="8" rx="3" ry="4" fill="#c4b5fd" stroke="#7c3aed" strokeWidth="0.7" />
+            <ellipse cx="84" cy="10" rx="3" ry="4" fill="#fde68a" stroke="#d97706" strokeWidth="0.7" />
+            <ellipse cx="132" cy="8" rx="3" ry="4" fill="#6ee7b7" stroke="#059669" strokeWidth="0.7" />
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 14"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-3.5 w-full overflow-visible select-none"
+          >
+            <path d="M4 6 Q55 13 105 6 T146 9" fill="none" stroke="#10b981" strokeWidth="1.3" opacity="0.65" />
+            <circle cx="56" cy="9" r="2.2" fill="#facc15" className="seasonal-twinkle" />
+          </svg>
+        </>
+      )}
+
+      {/* 7. NEW YEAR'S DAY — Champagne Gold Starbursts & Sparkle Arcs */}
+      {seasonal_theme === "new_year" && (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -top-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path d="M4 11 Q46 3 92 10 T146 6" fill="none" stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="3 3" opacity="0.8" />
+            <text x="20" y="10" fontSize="9" fill="#facc15" className="seasonal-twinkle">✦</text>
+            <text x="76" y="11" fontSize="10" fill="#eab308" className="seasonal-twinkle" style={{ animationDelay: "0.4s" }}>✦</text>
+            <text x="128" y="9" fontSize="9" fill="#3b82f6" className="seasonal-twinkle" style={{ animationDelay: "0.8s" }}>✦</text>
+          </svg>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 150 16"
+            className="pointer-events-none absolute -bottom-2 inset-x-0 h-4 w-full overflow-visible select-none"
+          >
+            <path d="M4 6 Q52 14 100 6 T146 10" fill="none" stroke="#eab308" strokeWidth="1.4" strokeDasharray="3 3" opacity="0.8" />
+            <text x="48" y="12" fontSize="8" fill="#f59e0b" className="seasonal-twinkle" style={{ animationDelay: "0.6s" }}>✦</text>
+            <text x="114" y="11" fontSize="9" fill="#facc15" className="seasonal-twinkle" style={{ animationDelay: "1.1s" }}>✦</text>
+          </svg>
+        </>
+      )}
+
+      <div className="relative z-10 flex flex-col min-w-0">{children}</div>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import { UserRolesTab } from "./components/user-roles-tab";
 import { PmScopeTab } from "./components/pm-scope-tab";
 import { ReportsTab } from "./components/reports-tab";
 import { GroupChatsTab } from "./components/group-chats-tab";
+import { AdminTicketsTab } from "./components/admin-tickets-tab";
 
 export default function AdminWorkplaceModule() {
   const searchParams = useSearchParams();
@@ -20,6 +21,7 @@ export default function AdminWorkplaceModule() {
       {activeTab === "pm-scope" && <PmScopeTab />}
       {activeTab === "reports" && <ReportsTab />}
       {activeTab === "group-chats" && <GroupChatsTab />}
+      {activeTab === "tickets" && <AdminTicketsTab />}
     </div>
   );
 }
