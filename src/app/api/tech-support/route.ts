@@ -77,13 +77,13 @@ export async function GET() {
     // Fetch all active systems with choices (for transferring misrouted tickets)
     const { data: systemsData } = await supabase
       .from("system_types")
-      .select("id, name, description, active, system_choices(id, label, description, active)")
+      .select("*, system_choices(*)")
       .eq("active", true)
       .order("name", { ascending: true });
 
     const { data: globalChoices } = await supabase
       .from("system_choices")
-      .select("id, label, description, active")
+      .select("*")
       .is("system_type_id", null)
       .eq("active", true)
       .order("created_at", { ascending: true });

@@ -46,13 +46,45 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/tickets") ||
     pathname.startsWith("/create-ticket") ||
+    pathname.startsWith("/tech-support") ||
     pathname.startsWith("/admin-workplace") ||
     pathname.startsWith("/pm-workplace") ||
     pathname.startsWith("/dev-workplace") ||
     pathname.startsWith("/hall-of-fame") ||
     pathname.startsWith("/hall-of-shame") ||
+    pathname.startsWith("/top-rated") ||
+    pathname.startsWith("/pm-chat") ||
+    pathname.startsWith("/dev-chat") ||
+    pathname.startsWith("/tech-chat") ||
+    pathname.startsWith("/staff-chat") ||
     pathname.startsWith("/profile") ||
     pathname.startsWith("/settings");
+
+  // If signed-in user has been deactivated, sign out and redirect to login
+  if (user && isProtectedPath) {
+    const { data: activeProfile } = await supabase
+      .from("profiles")
+      .select("is_active")
+      .eq("id", user.id)
+      .single();
+
+    if (activeProfile && activeProfile.is_active === false) {
+      await supabase.auth.signOut();
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "?auth=login";
+      const redirectResponse = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        redirectResponse.cookies.set(cookie);
+      });
+      redirectResponse.headers.set(
+        "Cache-Control",
+        "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"
+      );
+      redirectResponse.headers.set("Pragma", "no-cache");
+      return redirectResponse;
+    }
+  }
 
   // If not logged in and attempting to access any protected route, redirect to /?auth=login
   if (!user && isProtectedPath) {

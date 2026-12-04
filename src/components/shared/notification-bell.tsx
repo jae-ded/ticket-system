@@ -144,6 +144,47 @@ function getNotificationIcon(type: string) {
   }
 }
 
+function normalizePath(path: string) {
+  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+}
+
+function doesNotificationMatchRoute(
+  item: NotificationItem,
+  currentPathname: string,
+  currentSearch: string
+) {
+  const cleanCurrentPath = normalizePath(currentPathname);
+
+  if (item.ticket_id && cleanCurrentPath === `/tickets/${item.ticket_id}`) {
+    return true;
+  }
+
+  if (!item.action_url) return false;
+
+  try {
+    const parsed = new URL(item.action_url, "http://localhost");
+    const targetPath = normalizePath(parsed.pathname);
+    if (targetPath !== cleanCurrentPath) return false;
+
+    if (!parsed.search) return true;
+
+    const currentParams = new URLSearchParams(currentSearch);
+    for (const [key, value] of parsed.searchParams.entries()) {
+      const currentVal = currentParams.get(key);
+      if (currentVal !== value) {
+        // Handle legacy user-registration actionUrl (?tab=users -> ?tab=roles)
+        if (targetPath === "/admin-workplace" && key === "tab" && value === "users" && currentVal === "roles") {
+          continue;
+        }
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function NotificationBell({ user }: { user: HeaderUser }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -430,6 +471,32 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
       supabase.removeChannel(channel);
     };
   }, [user?.id, fetchNotifications]);
+
+  // Automatically mark matching notifications as read when visiting their target page directly
+  useEffect(() => {
+    if (!pathname || notifications.length === 0) return;
+    const currentSearch = typeof window !== "undefined" ? window.location.search : "";
+
+    const matchingUnread = notifications.filter(
+      (n) => !n.is_read && doesNotificationMatchRoute(n, pathname, currentSearch)
+    );
+
+    if (matchingUnread.length === 0) return;
+
+    const matchingIds = matchingUnread.map((n) => n.id);
+    const matchingSet = new Set(matchingIds);
+
+    setNotifications((prev) =>
+      prev.map((n) => (matchingSet.has(n.id) ? { ...n, is_read: true } : n))
+    );
+    setUnreadCount((prev) => Math.max(0, prev - matchingIds.length));
+
+    fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notificationIds: matchingIds }),
+    }).catch(() => {});
+  }, [pathname, notifications]);
 
   const handleMarkAllRead = async () => {
     setLoading(true);

@@ -14,6 +14,7 @@ import {
   Award,
   AlertCircle,
   TrendingUp,
+  Star,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,8 @@ interface CategoryStat {
   avgResponseMinutes: number | null;
   resolvedCount: number;
   avgResolutionHours: number | null;
+  ratedCount?: number;
+  avgRating?: number | null;
 }
 
 interface PmStat {
@@ -81,6 +84,8 @@ interface PmStat {
   avgResponseMinutes: number | null;
   resolvedCount: number;
   avgResolutionHours: number | null;
+  ratedCount?: number;
+  avgRating?: number | null;
 }
 
 interface HallOfFameData {
@@ -101,6 +106,7 @@ interface HallOfFameData {
       fastestResponse: CategoryStat[];
       lowestVolume: CategoryStat[];
       fastestResolution: CategoryStat[];
+      highestRated?: CategoryStat[];
     };
   };
   pms: {
@@ -808,6 +814,7 @@ export default function HallOfFameModule() {
                           <TableHead className="text-center">Ticket Volume</TableHead>
                           <TableHead className="text-center">Avg Response Time</TableHead>
                           <TableHead className="text-center">Avg Resolution Time</TableHead>
+                          <TableHead className="text-center">Client Rating</TableHead>
                           <TableHead className="text-center">Stability Rating</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -815,6 +822,7 @@ export default function HallOfFameModule() {
                         {data.categories.rankings.lowestVolume.map((cat, idx) => {
                           const isFastest = data.categories.rankings.fastestResponse[0]?.id === cat.id;
                           const isQuickestResolve = data.categories.rankings.fastestResolution[0]?.id === cat.id;
+                          const isTopRated = data.categories.rankings.highestRated?.[0]?.id === cat.id;
                           return (
                             <TableRow key={cat.id} className="hover:bg-muted/30">
                               <TableCell>{renderRankBadge(idx)}</TableCell>
@@ -835,6 +843,11 @@ export default function HallOfFameModule() {
                                     {isQuickestResolve && (
                                       <Badge variant="outline" className="border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] py-0">
                                         🏆 Quick Resolve
+                                      </Badge>
+                                    )}
+                                    {isTopRated && (
+                                      <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] py-0">
+                                        ⭐ Top Rated
                                       </Badge>
                                     )}
                                   </span>
@@ -869,6 +882,21 @@ export default function HallOfFameModule() {
                                 <Badge variant="secondary" className="font-mono text-xs">
                                   {formatHours(cat.avgResolutionHours)}
                                 </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {cat.avgRating !== null && cat.avgRating !== undefined ? (
+                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+                                    <Star className="size-3.5 fill-amber-400 text-amber-500 dark:fill-amber-400 dark:text-amber-400 shrink-0" />
+                                    <span className="font-mono font-bold text-xs">
+                                      {cat.avgRating.toFixed(1)}
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      ({cat.ratedCount ?? 0})
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">No ratings</span>
+                                )}
                               </TableCell>
                               <TableCell className="text-center">
                                 <div className="flex flex-col items-center gap-1">
