@@ -256,7 +256,7 @@ export function DevTicketsTab() {
                           <div className="flex items-center gap-1.5">
                             {t.is_human_error && (
                               <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                                Human Error
+                                Human Error / Assistance Only
                               </Badge>
                             )}
                             {getPriorityBadge(t.priority)}
@@ -368,7 +368,7 @@ export function DevTicketsTab() {
                   <div className="flex items-center gap-1.5">
                     {selectedTicket.is_human_error && (
                       <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                        Human Error
+                        Human Error / Assistance Only
                       </Badge>
                     )}
                     {getStatusBadge(selectedTicket.status)}

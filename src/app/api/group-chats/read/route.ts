@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function POST(request: NextRequest) {
   try {
     const { chatType } = await request.json();
-    if (!chatType || !["pm", "dev", "staff"].includes(chatType)) {
+    if (!chatType || !["pm", "dev", "tech", "staff"].includes(chatType)) {
       return NextResponse.json({ error: "Invalid chatType" }, { status: 400 });
     }
 

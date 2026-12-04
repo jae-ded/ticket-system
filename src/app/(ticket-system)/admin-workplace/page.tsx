@@ -44,7 +44,7 @@ export default async function Page() {
                 <BreadcrumbSeparator className="hidden md:block shrink-0" />
                 <BreadcrumbItem className="min-w-0 overflow-hidden">
                   <BreadcrumbPage className="truncate max-w-[56vw] sm:max-w-[60vw] md:max-w-none font-semibold">
-                    Admin Workplace
+                    Admin Workspace
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
@@ -58,7 +58,7 @@ export default async function Page() {
       </header>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
-        <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Admin Workplace...</div>}>
+        <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">Loading Admin Workspace...</div>}>
           <AdminWorkplaceModule />
         </Suspense>
       </main>

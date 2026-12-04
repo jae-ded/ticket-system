@@ -464,7 +464,7 @@ export function PmTicketsTab() {
                           <div className="flex items-center gap-1.5">
                             {t.is_human_error && (
                               <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                                Human Error
+                                Human Error / Assistance Only
                               </Badge>
                             )}
                             {getPriorityBadge(t.priority)}
@@ -570,7 +570,7 @@ export function PmTicketsTab() {
                   <div className="flex items-center gap-1.5">
                     {selectedTicket.is_human_error && (
                       <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                        Human Error
+                        Human Error / Assistance Only
                       </Badge>
                     )}
                     {getStatusBadge(selectedTicket.status)}
@@ -597,16 +597,6 @@ export function PmTicketsTab() {
                   <CardDescription className="text-xs">
                     System: <strong className="text-foreground">{selectedTicket.system_types?.name || "None"}</strong> &bull; Client: {selectedTicket.profiles?.full_name || "Client"}
                   </CardDescription>
-                  {(userRole === "PM" || userRole === "ADMIN") && (
-                    <button
-                      type="button"
-                      onClick={openTransferDialog}
-                      className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium cursor-pointer"
-                    >
-                      <ArrowRightLeft className="size-3" />
-                      Transfer System
-                    </button>
-                  )}
                 </div>
                 {selectedTicket.created_at && (
                   <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
@@ -703,7 +693,7 @@ export function PmTicketsTab() {
                   />
                   <div className="flex flex-col gap-0.5">
                     <Label htmlFor="pm-human-error" className="text-xs font-semibold cursor-pointer flex items-center gap-1.5">
-                      Human Error
+                      Human Error / Assistance Only
                       {isHumanError && (
                         <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
                           Tagged
@@ -711,7 +701,7 @@ export function PmTicketsTab() {
                       )}
                     </Label>
                     <span className="text-[11px] text-muted-foreground">
-                      Check if this ticket was caused by human error or operational mistake. (Visible to Dev, PM, and Admin only)
+                      Check if this ticket was caused by human error, operational mistake, or assistance only. Excluded from Cleanest &amp; Most Bugs rankings. (Visible to Dev, PM, and Admin only)
                     </span>
                   </div>
                 </div>

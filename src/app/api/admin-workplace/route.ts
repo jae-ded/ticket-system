@@ -34,6 +34,11 @@ export async function GET() {
       .from("pm_system_scopes")
       .select("pm_id, system_type_id, system_type:system_types(id, name)");
 
+    // Fetch multi-system scopes for TECH users
+    const { data: techScopes } = await supabase
+      .from("tech_system_scopes")
+      .select("tech_id, system_type_id, system_type:system_types(id, name)");
+
     const scopesByPm: Record<string, { id: string; name: string }[]> = {};
     if (pmScopes) {
       for (const scope of pmScopes) {
@@ -47,7 +52,29 @@ export async function GET() {
       }
     }
 
+    const scopesByTech: Record<string, { id: string; name: string }[]> = {};
+    if (techScopes) {
+      for (const scope of techScopes) {
+        if (!scopesByTech[scope.tech_id]) scopesByTech[scope.tech_id] = [];
+        if (scope.system_type) {
+          scopesByTech[scope.tech_id].push({
+            id: (scope.system_type as any).id,
+            name: (scope.system_type as any).name,
+          });
+        }
+      }
+    }
+
     const enrichedUsers = (users || []).map((u) => {
+      if (u.role === "TECH") {
+        const techAssigned = scopesByTech[u.id] || [];
+        return {
+          ...u,
+          assigned_systems: techAssigned,
+          assigned_system_ids: techAssigned.map((s) => s.id),
+        };
+      }
+
       const pmAssigned = scopesByPm[u.id] || [];
       // Fallback to legacy assigned_system if not in pm_system_scopes yet
       const finalSystems =
@@ -218,6 +245,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const {
       type,
+      scopeType,
       systemId,
       userId,
       role,
@@ -258,18 +286,53 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "User ID or System ID is required" }, { status: 400 });
     }
 
-    // Handle multi-system scopes for PM (assignedSystemTypeIds array)
+    // Handle multi-system scopes for PM or TECH (assignedSystemTypeIds array)
     if (assignedSystemTypeIds !== undefined && Array.isArray(assignedSystemTypeIds)) {
-      // 1. Delete existing scopes for this PM
-      await supabase.from("pm_system_scopes").delete().eq("pm_id", userId);
+      let isTechScope = scopeType === "tech";
+      if (!isTechScope) {
+        const { data: targetUser } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", userId)
+          .single();
+        isTechScope = targetUser?.role === "TECH";
+      }
 
-      // 2. Insert selected system scopes
-      if (assignedSystemTypeIds.length > 0) {
-        const rowsToInsert = assignedSystemTypeIds.map((stId: string) => ({
-          pm_id: userId,
-          system_type_id: stId,
-        }));
-        await supabase.from("pm_system_scopes").insert(rowsToInsert);
+      if (isTechScope) {
+        // 1. Delete existing scopes for this TECH user
+        const { error: delErr } = await supabase
+          .from("tech_system_scopes")
+          .delete()
+          .eq("tech_id", userId);
+        if (delErr) {
+          return NextResponse.json({ error: delErr.message }, { status: 400 });
+        }
+
+        // 2. Insert selected system scopes
+        if (assignedSystemTypeIds.length > 0) {
+          const rowsToInsert = assignedSystemTypeIds.map((stId: string) => ({
+            tech_id: userId,
+            system_type_id: stId,
+          }));
+          const { error: insErr } = await supabase
+            .from("tech_system_scopes")
+            .insert(rowsToInsert);
+          if (insErr) {
+            return NextResponse.json({ error: insErr.message }, { status: 400 });
+          }
+        }
+      } else {
+        // 1. Delete existing scopes for this PM
+        await supabase.from("pm_system_scopes").delete().eq("pm_id", userId);
+
+        // 2. Insert selected system scopes
+        if (assignedSystemTypeIds.length > 0) {
+          const rowsToInsert = assignedSystemTypeIds.map((stId: string) => ({
+            pm_id: userId,
+            system_type_id: stId,
+          }));
+          await supabase.from("pm_system_scopes").insert(rowsToInsert);
+        }
       }
 
       // 3. Keep profiles.assigned_system_type_id synced with first element for compatibility

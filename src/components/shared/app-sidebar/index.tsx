@@ -20,6 +20,7 @@ import {
   Trophy,
   Flame,
   MessageSquare,
+  Wrench,
 } from "lucide-react";
 import { useBranding } from "@/components/shared/branding-provider";
 import {
@@ -71,6 +72,12 @@ const adminSubItems = [
     href: "/admin-workplace?tab=pm-scope",
     tab: "pm-scope",
     icon: UserCheck,
+  },
+  {
+    title: "Tech Scope",
+    href: "/admin-workplace?tab=tech-scope",
+    tab: "tech-scope",
+    icon: Wrench,
   },
   {
     title: "Reports",
@@ -144,7 +151,8 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
   const isAdmin = userRole === "ADMIN";
   const isPM = userRole === "PM" || isAdmin;
   const isDev = userRole === "DEV" || isAdmin;
-  const isStaff = isAdmin || userRole === "PM" || userRole === "DEV";
+  const isTech = userRole === "TECH" || isAdmin;
+  const isStaff = isAdmin || userRole === "PM" || userRole === "DEV" || userRole === "TECH";
 
   const navigationModules = [
     {
@@ -184,51 +192,59 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
 
   const showSettings = userRole === "ADMIN" && "settings".includes(searchQuery.toLowerCase());
 
+  const showTech = isTech && "tech support".includes(searchQuery.toLowerCase());
+
   const showPm =
     isPM &&
-    ("pm workplace".includes(searchQuery.toLowerCase()) ||
+    ("heads workspace".includes(searchQuery.toLowerCase()) ||
       pmSubItems.some((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase())));
 
   const showDev =
     isDev &&
-    ("dev workplace".includes(searchQuery.toLowerCase()) ||
+    ("dev workspace".includes(searchQuery.toLowerCase()) ||
       devSubItems.some((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase())));
 
   const showAdmin =
     isAdmin &&
-    ("admin workplace".includes(searchQuery.toLowerCase()) ||
+    ("admin workspace".includes(searchQuery.toLowerCase()) ||
       adminSubItems.some((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase())));
 
   const [chatSettings, setChatSettings] = useState<{
     pm_chat_enabled: boolean;
     dev_chat_enabled: boolean;
+    tech_chat_enabled: boolean;
     staff_chat_enabled: boolean;
   }>({
     pm_chat_enabled: true,
     dev_chat_enabled: true,
+    tech_chat_enabled: true,
     staff_chat_enabled: true,
   });
 
   const [unreadCounts, setUnreadCounts] = useState<{
     pm: number;
     dev: number;
+    tech: number;
     staff: number;
   }>({
     pm: 0,
     dev: 0,
+    tech: 0,
     staff: 0,
   });
 
   const [ticketBadgeCounts, setTicketBadgeCounts] = useState<{
     pmTickets: number;
     devTickets: number;
+    techTickets: number;
   }>({
     pmTickets: 0,
     devTickets: 0,
+    techTickets: 0,
   });
 
   const loadTicketBadgeCounts = useCallback(async () => {
-    if (!isPM && !isDev) return;
+    if (!isPM && !isDev && !isTech) return;
     try {
       const res = await fetch("/api/tickets/badge-counts");
       if (res.ok) {
@@ -236,12 +252,13 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
         setTicketBadgeCounts({
           pmTickets: json.pmTickets ?? 0,
           devTickets: json.devTickets ?? 0,
+          techTickets: json.techTickets ?? 0,
         });
       }
     } catch {
       // ignore
     }
-  }, [isPM, isDev]);
+  }, [isPM, isDev, isTech]);
 
   const loadUnreadCounts = useCallback(async () => {
     if (!isStaff) return;
@@ -268,6 +285,7 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
             setChatSettings({
               pm_chat_enabled: Boolean(json.settings.pm_chat_enabled),
               dev_chat_enabled: Boolean(json.settings.dev_chat_enabled),
+              tech_chat_enabled: json.settings.tech_chat_enabled !== undefined ? Boolean(json.settings.tech_chat_enabled) : true,
               staff_chat_enabled: Boolean(json.settings.staff_chat_enabled),
             });
           }
@@ -298,6 +316,13 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chatType: "dev" }),
+      }).catch(() => {});
+    } else if (pathname === "/tech-chat") {
+      setUnreadCounts((prev) => ({ ...prev, tech: 0 }));
+      fetch("/api/group-chats/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatType: "tech" }),
       }).catch(() => {});
     } else if (pathname === "/staff-chat") {
       setUnreadCounts((prev) => ({ ...prev, staff: 0 }));
@@ -355,6 +380,23 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
       )
       .on(
         "postgres_changes",
+        { event: "INSERT", schema: "public", table: "tech_chat_messages" },
+        (payload) => {
+          if (payload.new?.user_id !== user.id) {
+            if (pathname === "/tech-chat") {
+              fetch("/api/group-chats/read", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chatType: "tech" }),
+              }).catch(() => {});
+            } else {
+              setUnreadCounts((prev) => ({ ...prev, tech: prev.tech + 1 }));
+            }
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
         { event: "INSERT", schema: "public", table: "staff_chat_messages" },
         (payload) => {
           if (payload.new?.user_id !== user.id) {
@@ -380,7 +422,7 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
       .subscribe();
 
     const handleReadEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{ chatType: "pm" | "dev" | "staff" }>;
+      const customEvent = e as CustomEvent<{ chatType: "pm" | "dev" | "tech" | "staff" }>;
       if (customEvent.detail?.chatType) {
         setUnreadCounts((prev) => ({
           ...prev,
@@ -438,6 +480,17 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
             icon: Code2,
             disabled: !chatSettings.dev_chat_enabled,
             unreadCount: unreadCounts.dev,
+          },
+        ]
+      : []),
+    ...(isTech && (isAdmin || chatSettings.tech_chat_enabled)
+      ? [
+          {
+            title: "Tech Chat",
+            href: "/tech-chat",
+            icon: Wrench,
+            disabled: !chatSettings.tech_chat_enabled,
+            unreadCount: unreadCounts.tech,
           },
         ]
       : []),
@@ -536,6 +589,29 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
                 );
               })}
 
+              {/* Tech Support (Above Heads Workspace, visible to TECH and ADMIN) */}
+              {showTech && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    render={<Link href="/tech-support" />}
+                    isActive={isItemActive("/tech-support")}
+                    className={
+                      isItemActive("/tech-support")
+                        ? "bg-primary text-primary-foreground font-semibold rounded-xl shadow-md shadow-primary/20 hover:bg-primary hover:text-primary-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground rounded-xl"
+                    }
+                  >
+                    <Wrench className="size-4 shrink-0" />
+                    <span className="truncate text-sm flex-1">Tech Support</span>
+                    {ticketBadgeCounts.techTickets > 0 && !isItemActive("/tech-support") && (
+                      <span className="ml-auto flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shadow-2xs dark:bg-sky-500">
+                        {ticketBadgeCounts.techTickets > 99 ? "99+" : ticketBadgeCounts.techTickets}
+                      </span>
+                    )}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
               {/* PM Workplace with Collapsible Submodules */}
               {showPm && (
                 <SidebarMenuItem>
@@ -547,7 +623,7 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Kanban className="size-4 shrink-0" />
-                      <span className="truncate text-sm font-medium">PM Workplace</span>
+                      <span className="truncate text-sm font-medium">Heads Workspace</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!pmOpen && ticketBadgeCounts.pmTickets > 0 && (
@@ -607,7 +683,7 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <Code2 className="size-4 shrink-0" />
-                      <span className="truncate text-sm font-medium">Dev Workplace</span>
+                      <span className="truncate text-sm font-medium">Dev Workspace</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!devOpen && ticketBadgeCounts.devTickets > 0 && (
@@ -667,7 +743,7 @@ export function AppSidebar({ user }: { user: HeaderUser }) {
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <ShieldCheck className="size-4 shrink-0" />
-                      <span className="truncate text-sm font-medium">Admin Workplace</span>
+                      <span className="truncate text-sm font-medium">Admin Workspace</span>
                     </div>
                     <ChevronDown
                       className={`size-3.5 text-muted-foreground transition-transform duration-200 shrink-0 ${

@@ -23,11 +23,17 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      settings: settings || {
-        pm_chat_enabled: true,
-        dev_chat_enabled: true,
-        staff_chat_enabled: true,
-      },
+      settings: settings
+        ? {
+            ...settings,
+            tech_chat_enabled: settings.tech_chat_enabled ?? true,
+          }
+        : {
+            pm_chat_enabled: true,
+            dev_chat_enabled: true,
+            tech_chat_enabled: true,
+            staff_chat_enabled: true,
+          },
     });
   } catch {
     return NextResponse.json(
@@ -72,6 +78,9 @@ export async function PATCH(request: Request) {
     }
     if (typeof body.dev_chat_enabled === "boolean") {
       updates.dev_chat_enabled = body.dev_chat_enabled;
+    }
+    if (typeof body.tech_chat_enabled === "boolean") {
+      updates.tech_chat_enabled = body.tech_chat_enabled;
     }
     if (typeof body.staff_chat_enabled === "boolean") {
       updates.staff_chat_enabled = body.staff_chat_enabled;

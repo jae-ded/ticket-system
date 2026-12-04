@@ -37,8 +37,12 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    // Expose is_human_error only to internal roles (ADMIN, PM, DEV)
-    const isStaff = isAdmin || profile?.role === "PM" || profile?.role === "DEV";
+    // Expose is_human_error only to internal roles (ADMIN, PM, DEV, TECH)
+    const isStaff =
+      isAdmin ||
+      profile?.role === "PM" ||
+      profile?.role === "DEV" ||
+      profile?.role === "TECH";
     const clientSafeTickets = (tickets || []).map((t: any) => {
       if (isStaff) {
         return t;

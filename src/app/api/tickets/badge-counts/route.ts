@@ -35,6 +35,42 @@ export async function GET(request: NextRequest) {
     const role = profile?.role || "CLIENT";
     let pmCount = 0;
     let devCount = 0;
+    let techCount = 0;
+
+    // TECH or ADMIN needs Tech Support tickets count (OPEN tickets within Tech Scope)
+    if (role === "TECH" || role === "ADMIN") {
+      let techQuery = supabase
+        .from("tickets")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "OPEN");
+
+      if (role === "TECH") {
+        const { data: techScopes } = await supabase
+          .from("tech_system_scopes")
+          .select("system_type_id")
+          .eq("tech_id", user.id);
+
+        const assignedTechSystemIds = (techScopes || []).map((s) => s.system_type_id);
+        if (assignedTechSystemIds.length > 0) {
+          techQuery = techQuery.in("system_type_id", assignedTechSystemIds);
+        }
+      } else if (role === "ADMIN") {
+        const { data: allTechScopes } = await supabase
+          .from("tech_system_scopes")
+          .select("system_type_id");
+
+        const allScopedIds = Array.from(
+          new Set((allTechScopes || []).map((s) => s.system_type_id))
+        );
+        if (allScopedIds.length > 0) {
+          techQuery = techQuery.in("system_type_id", allScopedIds);
+        }
+        techQuery = techQuery.eq("is_hidden_for_admin", false);
+      }
+
+      const { count } = await techQuery;
+      techCount = count || 0;
+    }
 
     // PM or ADMIN needs PM tickets count (OPEN tickets awaiting triage)
     if (role === "PM" || role === "ADMIN") {
@@ -87,6 +123,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       pmTickets: pmCount,
       devTickets: devCount,
+      techTickets: techCount,
     });
   } catch (err: unknown) {
     return NextResponse.json(

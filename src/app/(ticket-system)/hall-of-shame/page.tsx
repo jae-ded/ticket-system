@@ -20,11 +20,12 @@ export const instant = false;
 export default async function Page() {
   const headerUser = await getHeaderUser();
 
-  // Allowed roles: ADMIN, PM, DEV (strictly forbidden for CLIENT)
+  // Allowed roles: ADMIN, PM, DEV, TECH (strictly forbidden for CLIENT)
   if (
     headerUser.role !== "ADMIN" &&
     headerUser.role !== "PM" &&
-    headerUser.role !== "DEV"
+    headerUser.role !== "DEV" &&
+    headerUser.role !== "TECH"
   ) {
     redirect("/dashboard");
   }

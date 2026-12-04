@@ -16,6 +16,7 @@ export type NotificationType =
   | "TICKET_ASSIGNED"
   | "TICKET_TRANSFERRED"
   | "CHAT_MENTION"
+  | "CHAT_MESSAGE"
   | "REPORT_NEW"
   | "PASSWORD_CHANGED"
   | "USER_REGISTERED";

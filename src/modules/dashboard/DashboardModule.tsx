@@ -157,21 +157,21 @@ export default function DashboardModule({ userName }: { userName: string }) {
         return (
           <Button nativeButton={false} className="rounded-2xl shadow-md shadow-primary/20" render={<Link href="/admin-workplace" />}>
             <ShieldCheck className="size-4 mr-2" />
-            Admin Workplace
+            Admin Workspace
           </Button>
         );
       case "PM":
         return (
           <Button nativeButton={false} className="rounded-2xl shadow-md shadow-primary/20" render={<Link href="/pm-workplace" />}>
             <Kanban className="size-4 mr-2" />
-            PM Workplace
+            Heads Workspace
           </Button>
         );
       case "DEV":
         return (
           <Button nativeButton={false} className="rounded-2xl shadow-md shadow-primary/20" render={<Link href="/dev-workplace" />}>
             <Code2 className="size-4 mr-2" />
-            Dev Workplace
+            Dev Workspace
           </Button>
         );
       default:

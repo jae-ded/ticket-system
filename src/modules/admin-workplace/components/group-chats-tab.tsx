@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ExternalLink,
   RefreshCw,
+  Wrench,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +23,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 interface GroupChatSettings {
   pm_chat_enabled: boolean;
   dev_chat_enabled: boolean;
+  tech_chat_enabled: boolean;
   staff_chat_enabled: boolean;
 }
 
@@ -29,6 +31,7 @@ export function GroupChatsTab() {
   const [settings, setSettings] = useState<GroupChatSettings>({
     pm_chat_enabled: true,
     dev_chat_enabled: true,
+    tech_chat_enabled: true,
     staff_chat_enabled: true,
   });
   const [loading, setLoading] = useState(true);
@@ -44,6 +47,7 @@ export function GroupChatsTab() {
         setSettings({
           pm_chat_enabled: Boolean(json.settings.pm_chat_enabled),
           dev_chat_enabled: Boolean(json.settings.dev_chat_enabled),
+          tech_chat_enabled: json.settings.tech_chat_enabled !== undefined ? Boolean(json.settings.tech_chat_enabled) : true,
           staff_chat_enabled: Boolean(json.settings.staff_chat_enabled),
         });
       }
@@ -84,6 +88,8 @@ export function GroupChatsTab() {
             ? "PM Chat"
             : key === "dev_chat_enabled"
             ? "Dev Chat"
+            : key === "tech_chat_enabled"
+            ? "Tech Chat"
             : "Staff Chat"
         }.`,
       });
@@ -120,13 +126,24 @@ export function GroupChatsTab() {
       enabled: settings.dev_chat_enabled,
     },
     {
+      id: "tech_chat_enabled" as const,
+      name: "Tech Chat",
+      href: "/tech-chat",
+      icon: Wrench,
+      description: "Dedicated real-time communication channel exclusively for Tech Support and Administrators.",
+      allowedRoles: ["TECH", "ADMIN"],
+      roleLabel: "Tech & Admin",
+      table: "tech_chat_messages",
+      enabled: settings.tech_chat_enabled,
+    },
+    {
       id: "staff_chat_enabled" as const,
       name: "Staff Chat",
       href: "/staff-chat",
       icon: Users,
-      description: "All-hands communication hub for cross-functional collaboration between PMs, Developers, and Admins.",
-      allowedRoles: ["PM", "DEV", "ADMIN"],
-      roleLabel: "PM, Dev & Admin",
+      description: "All-hands communication hub for cross-functional collaboration between PMs, Developers, Tech Support, and Admins.",
+      allowedRoles: ["PM", "DEV", "TECH", "ADMIN"],
+      roleLabel: "PM, Dev, Tech & Admin",
       table: "staff_chat_messages",
       enabled: settings.staff_chat_enabled,
     },

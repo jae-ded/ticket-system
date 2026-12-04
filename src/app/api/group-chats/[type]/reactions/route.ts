@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-type ChatType = "pm" | "dev" | "staff";
-const VALID_CHAT_TYPES: ChatType[] = ["pm", "dev", "staff"];
+type ChatType = "pm" | "dev" | "tech" | "staff";
+const VALID_CHAT_TYPES: ChatType[] = ["pm", "dev", "tech", "staff"];
 
 const ROLE_PERMISSIONS: Record<ChatType, string[]> = {
   pm: ["PM", "ADMIN"],
   dev: ["DEV", "ADMIN"],
-  staff: ["PM", "DEV", "ADMIN"],
+  tech: ["TECH", "ADMIN"],
+  staff: ["PM", "DEV", "TECH", "ADMIN"],
 };
 
 export async function POST(

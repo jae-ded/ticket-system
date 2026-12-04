@@ -20,6 +20,7 @@ import {
   Reply,
   Pencil,
   X,
+  XCircle,
   Upload,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -179,6 +180,12 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
   const [submittingReport, setSubmittingReport] = useState(false);
   const [reportSuccess, setReportSuccess] = useState(false);
 
+  // Staff Reject / Resolve Confirmation Modal states
+  const [statusActionModal, setStatusActionModal] = useState<"REJECTED" | "RESOLVED" | null>(null);
+  const [statusActionRemarks, setStatusActionRemarks] = useState("");
+  const [statusActionError, setStatusActionError] = useState<string | null>(null);
+  const [submittingStatusAction, setSubmittingStatusAction] = useState(false);
+
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reportReason.trim()) return;
@@ -220,6 +227,82 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const initialScrolledRef = useRef(false);
   const channelRef = useRef<any>(null);
+
+  const openStatusActionModal = (action: "REJECTED" | "RESOLVED") => {
+    setStatusActionError(null);
+    setStatusActionRemarks(
+      action === "REJECTED" ? ticket?.rejection_reason || "" : ticket?.dev_notes || ""
+    );
+    setStatusActionModal(action);
+  };
+
+  const handleConfirmStatusAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!statusActionModal) return;
+
+    const trimmedRemarks = statusActionRemarks.trim();
+    if (!trimmedRemarks) {
+      setStatusActionError(
+        statusActionModal === "REJECTED"
+          ? "Please enter a rejection reason/remarks first."
+          : "Please enter resolution notes/remarks first."
+      );
+      return;
+    }
+
+    setSubmittingStatusAction(true);
+    setStatusActionError(null);
+    try {
+      const payload =
+        statusActionModal === "REJECTED"
+          ? { status: "REJECTED", rejectionReason: trimmedRemarks }
+          : { status: "RESOLVED", devNotes: trimmedRemarks };
+
+      const res = await fetch(`/api/tickets/${ticketId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to update ticket status");
+      }
+
+      if (json.ticket) {
+        setTicket((prev: any) => (prev ? { ...prev, ...json.ticket } : json.ticket));
+        channelRef.current?.send({
+          type: "broadcast",
+          event: "ticket_status_updated",
+          payload: {
+            status: json.ticket.status,
+            rejection_reason: json.ticket.rejection_reason,
+            dev_notes: json.ticket.dev_notes,
+            pm_notes: json.ticket.pm_notes,
+          },
+        });
+      }
+
+      window.dispatchEvent(new Event("ticket-updated"));
+      setStatusActionModal(null);
+      setStatusActionRemarks("");
+
+      requestAnimationFrame(() => {
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTo({
+            top: scrollContainerRef.current.scrollHeight,
+            behavior: "smooth",
+          });
+        }
+      });
+    } catch (err: unknown) {
+      setStatusActionError(
+        err instanceof Error ? err.message : "Failed to update ticket status"
+      );
+    } finally {
+      setSubmittingStatusAction(false);
+    }
+  };
 
   const handleEmojiSelect = (emoji: string) => {
     const textarea = textareaRef.current;
@@ -440,7 +523,10 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
         setTicket((prevTicket: any) => {
           if (
             prevTicket?.status === json.ticket.status &&
-            prevTicket?.priority === json.ticket.priority
+            prevTicket?.priority === json.ticket.priority &&
+            prevTicket?.rejection_reason === json.ticket.rejection_reason &&
+            prevTicket?.dev_notes === json.ticket.dev_notes &&
+            prevTicket?.pm_notes === json.ticket.pm_notes
           ) {
             return prevTicket;
           }
@@ -592,6 +678,31 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
             }
             return [...prev, { user_id: payload.user_id, last_read_at: payload.last_read_at }];
           });
+        }
+      })
+      .on("broadcast", { event: "ticket_status_updated" }, ({ payload }) => {
+        if (payload?.status) {
+          setTicket((prev: any) =>
+            prev
+              ? {
+                ...prev,
+                status: payload.status,
+                rejection_reason: payload.rejection_reason ?? prev.rejection_reason,
+                dev_notes: payload.dev_notes ?? prev.dev_notes,
+                pm_notes: payload.pm_notes ?? prev.pm_notes,
+              }
+              : prev
+          );
+          if (payload.status === "RESOLVED" || payload.status === "REJECTED") {
+            requestAnimationFrame(() => {
+              if (scrollContainerRef.current) {
+                scrollContainerRef.current.scrollTo({
+                  top: scrollContainerRef.current.scrollHeight,
+                  behavior: "smooth",
+                });
+              }
+            });
+          }
         }
       })
       .on(
@@ -967,10 +1078,10 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
       reply_to_id: currentReplyTo?.id || null,
       reply_to: currentReplyTo
         ? {
-            id: currentReplyTo.id,
-            content: currentReplyTo.content,
-            author: currentReplyTo.author,
-          }
+          id: currentReplyTo.id,
+          content: currentReplyTo.content,
+          author: currentReplyTo.author,
+        }
         : undefined,
       is_internal: isClosedForClient && isStaff,
       created_at: new Date().toISOString(),
@@ -1141,7 +1252,7 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
             {getStatusBadge(ticket.status)}
             {isStaff && ticket.is_human_error && (
               <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                Human Error
+                Human Error / Assistance Only
               </Badge>
             )}
           </div>
@@ -1179,7 +1290,7 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
                   <a
                     href={
                       (ticket.link_url || ticket.linkUrl).startsWith("http://") ||
-                      (ticket.link_url || ticket.linkUrl).startsWith("https://")
+                        (ticket.link_url || ticket.linkUrl).startsWith("https://")
                         ? (ticket.link_url || ticket.linkUrl)
                         : `https://${ticket.link_url || ticket.linkUrl}`
                     }
@@ -1306,7 +1417,7 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
               </div>
             )}
 
-            <CardHeader className="pb-3 border-b border-border/70 shrink-0 flex flex-row items-center justify-between">
+            <CardHeader className="pb-3 border-b border-border/70 shrink-0 flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <MessageSquare className="size-4 text-primary" />
@@ -1316,7 +1427,34 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
                   Direct communication between Client, PM, and Engineering
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {/* Quick Reject & Resolve buttons for PM, DEV, and ADMIN */}
+                {isStaff && !isClosedForClient && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      type="button"
+                      onClick={() => openStatusActionModal("REJECTED")}
+                      className="text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50 dark:hover:bg-destructive/20"
+                      title="Reject ticket with reason"
+                    >
+                      <XCircle className="size-3.5 mr-1" />
+                      Reject
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      type="button"
+                      onClick={() => openStatusActionModal("RESOLVED")}
+                      className="text-xs border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700 dark:border-emerald-500/50 dark:text-emerald-400 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300"
+                      title="Resolve ticket with resolution notes"
+                    >
+                      <CheckCircle2 className="size-3.5 mr-1" />
+                      Resolve
+                    </Button>
+                  </>
+                )}
                 {/* Report button strictly for Client */}
                 {!isStaff && currentUserRole === "CLIENT" && (
                   <Button
@@ -1484,197 +1622,248 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
                                 getBubbleRadius(isMe, isSameAsPrev, isSameAsNext)
                               )}
                             >
-                            {/* Replied Reference Card */}
-                            {c.reply_to && (
-                              <div
-                                onClick={() => c.reply_to_id && jumpToComment(c.reply_to_id)}
-                                className={`mb-2 px-2.5 py-1.5 rounded-lg text-[11px] border-l-2 cursor-pointer transition-opacity hover:opacity-80 flex flex-col gap-0.5 select-none ${
-                                  isMe
+                              {/* Replied Reference Card */}
+                              {c.reply_to && (
+                                <div
+                                  onClick={() => c.reply_to_id && jumpToComment(c.reply_to_id)}
+                                  className={`mb-2 px-2.5 py-1.5 rounded-lg text-[11px] border-l-2 cursor-pointer transition-opacity hover:opacity-80 flex flex-col gap-0.5 select-none ${isMe
                                     ? "bg-primary-foreground/15 border-primary-foreground/70 text-primary-foreground/90"
                                     : "bg-muted border-primary text-muted-foreground"
-                                }`}
-                              >
-                                <div className="flex items-center gap-1 font-semibold text-[10px]">
-                                  <Reply className="size-2.5 shrink-0" />
-                                  <span>{c.reply_to.author?.full_name || "User"}</span>
+                                    }`}
+                                >
+                                  <div className="flex items-center gap-1 font-semibold text-[10px]">
+                                    <Reply className="size-2.5 shrink-0" />
+                                    <span>{c.reply_to.author?.full_name || "User"}</span>
+                                  </div>
+                                  <p className="truncate line-clamp-1 italic text-[11px]">
+                                    {c.reply_to.content || "Attachment"}
+                                  </p>
                                 </div>
-                                <p className="truncate line-clamp-1 italic text-[11px]">
-                                  {c.reply_to.content || "Attachment"}
-                                </p>
-                              </div>
-                            )}
+                              )}
 
-                            {c.content && <p className="whitespace-pre-wrap">{c.content}</p>}
+                              {c.content && <p className="whitespace-pre-wrap">{c.content}</p>}
 
-                            {/* Comment attachments */}
-                            {c.attachments && c.attachments.length > 0 && (
-                              <div
-                                className={`space-y-2 ${
-                                  c.content
-                                    ? `mt-2 border-t pt-2 ${
-                                        isMe ? "border-primary-foreground/25" : "border-border/60"
-                                      }`
+                              {/* Comment attachments */}
+                              {c.attachments && c.attachments.length > 0 && (
+                                <div
+                                  className={`space-y-2 ${c.content
+                                    ? `mt-2 border-t pt-2 ${isMe ? "border-primary-foreground/25" : "border-border/60"
+                                    }`
                                     : ""
-                                }`}
-                              >
-                                {c.attachments.map((file: any) => {
-                                  const isImg =
-                                    file.type?.startsWith("image/") ||
-                                    /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name || file.url);
+                                    }`}
+                                >
+                                  {c.attachments.map((file: any) => {
+                                    const isImg =
+                                      file.type?.startsWith("image/") ||
+                                      /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name || file.url);
 
-                                  return isImg ? (
-                                    <a
-                                      key={file.url}
-                                      href={file.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="block overflow-hidden rounded-md border border-border/40 bg-background/20 max-w-[260px] hover:opacity-95 transition-opacity"
-                                    >
-                                      <img
-                                        src={file.url}
-                                        alt={file.name || "Attachment"}
-                                        className="w-full h-auto max-h-48 object-cover rounded-md"
-                                      />
-                                      <span className="block text-[10px] p-1 truncate font-mono">
-                                        {file.name}
-                                      </span>
-                                    </a>
-                                  ) : (
-                                    <a
-                                      key={file.url}
-                                      href={file.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={`flex items-center gap-1.5 text-[11px] underline underline-offset-2 ${
-                                        isMe ? "text-primary-foreground" : "text-primary"
-                                      }`}
-                                    >
-                                      <FileText className="size-3" />
-                                      <span className="truncate max-w-[180px]">{file.name}</span>
-                                    </a>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
+                                    return isImg ? (
+                                      <a
+                                        key={file.url}
+                                        href={file.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="block overflow-hidden rounded-md border border-border/40 bg-background/20 max-w-[260px] hover:opacity-95 transition-opacity"
+                                      >
+                                        <img
+                                          src={file.url}
+                                          alt={file.name || "Attachment"}
+                                          className="w-full h-auto max-h-48 object-cover rounded-md"
+                                        />
+                                        <span className="block text-[10px] p-1 truncate font-mono">
+                                          {file.name}
+                                        </span>
+                                      </a>
+                                    ) : (
+                                      <a
+                                        key={file.url}
+                                        href={file.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={`flex items-center gap-1.5 text-[11px] underline underline-offset-2 ${isMe ? "text-primary-foreground" : "text-primary"
+                                          }`}
+                                      >
+                                        <FileText className="size-3" />
+                                        <span className="truncate max-w-[180px]">{file.name}</span>
+                                      </a>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
 
-                          {/* Hover Actions: Reaction Trigger, Reply Button, and Edit Button */}
-                          <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 shrink-0 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
-                            <MessageReactionsTrigger
-                              commentId={c.id}
-                              reactions={c.reactions || []}
-                              currentUserId={currentUserId}
-                              isMe={isMe}
-                              disabled={isClosedForClient && !isStaff}
-                              onToggleReaction={handleToggleReaction}
-                            />
+                            {/* Hover Actions: Reaction Trigger, Reply Button, and Edit Button */}
+                            <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 shrink-0 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+                              <MessageReactionsTrigger
+                                commentId={c.id}
+                                reactions={c.reactions || []}
+                                currentUserId={currentUserId}
+                                isMe={isMe}
+                                disabled={isClosedForClient && !isStaff}
+                                onToggleReaction={handleToggleReaction}
+                              />
 
-                            {/* Reply Button */}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                setEditingComment(null);
-                                setReplyingTo(c);
-                              }}
-                              disabled={isClosedForClient && !isStaff}
-                              className="size-7 rounded-full text-muted-foreground hover:text-foreground"
-                              title="Reply to comment"
-                            >
-                              <Reply className="size-3.5" />
-                            </Button>
-
-                            {/* Edit Button (own comment) */}
-                            {isMe && (
+                              {/* Reply Button */}
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleStartEditComment(c)}
+                                onClick={() => {
+                                  setEditingComment(null);
+                                  setReplyingTo(c);
+                                }}
                                 disabled={isClosedForClient && !isStaff}
                                 className="size-7 rounded-full text-muted-foreground hover:text-foreground"
-                                title="Edit message"
+                                title="Reply to comment"
                               >
-                                <Pencil className="size-3.5" />
+                                <Reply className="size-3.5" />
                               </Button>
-                            )}
+
+                              {/* Edit Button (own comment) */}
+                              {isMe && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleStartEditComment(c)}
+                                  disabled={isClosedForClient && !isStaff}
+                                  className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+                                  title="Edit message"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
-                        </div>
 
-                        {/* Reactions Badge below the message */}
-                        {c.reactions && c.reactions.length > 0 && (
-                          <div className={cn("flex flex-wrap gap-1 mt-1", isMe ? "justify-end" : "justify-start")}>
-                            <MessageReactionsBadge
-                              commentId={c.id}
-                              reactions={c.reactions}
-                              currentUserId={currentUserId}
-                              disabled={isClosedForClient && !isStaff}
-                              onToggleReaction={handleToggleReaction}
-                            />
-                          </div>
-                        )}
+                          {/* Reactions Badge below the message */}
+                          {c.reactions && c.reactions.length > 0 && (
+                            <div className={cn("flex flex-wrap gap-1 mt-1", isMe ? "justify-end" : "justify-start")}>
+                              <MessageReactionsBadge
+                                commentId={c.id}
+                                reactions={c.reactions}
+                                currentUserId={currentUserId}
+                                disabled={isClosedForClient && !isStaff}
+                                onToggleReaction={handleToggleReaction}
+                              />
+                            </div>
+                          )}
 
-                        {/* Timestamp & Status (Delivered / Seen) - only at the bottom of the cluster */}
-                        {!isSameAsNext && (
-                          <div
-                            className={cn(
-                              "text-[10px] text-muted-foreground/80 mt-1 px-1 select-none flex items-center gap-1.5",
-                              isMe ? "justify-end" : "justify-start"
-                            )}
-                            title={format(new Date(c.created_at), "PPpp")}
-                          >
-                            {c.is_edited && <span>Edited &bull;</span>}
-                            <span>{isMe ? `Sent ${getRelativeTime(c.created_at)}` : getRelativeTime(c.created_at)}</span>
+                          {/* Timestamp & Status (Delivered / Seen) - only at the bottom of the cluster */}
+                          {!isSameAsNext && (
+                            <div
+                              className={cn(
+                                "text-[10px] text-muted-foreground/80 mt-1 px-1 select-none flex items-center gap-1.5",
+                                isMe ? "justify-end" : "justify-start"
+                              )}
+                              title={format(new Date(c.created_at), "PPpp")}
+                            >
+                              {c.is_edited && <span>Edited &bull;</span>}
+                              <span>{isMe ? `Sent ${getRelativeTime(c.created_at)}` : getRelativeTime(c.created_at)}</span>
 
-                            {/* Delivered / Seen for last sent message by me */}
-                            {isMe && isLastMessage && (
-                              <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground ml-1">
-                                &bull;
-                                {(() => {
-                                  // Check if any other user has read after this message was created
-                                  const messageTime = new Date(c.created_at).getTime();
-                                  const otherReads = ticketReads.filter((r) => {
-                                    if (r.user_id === currentUserId) return false;
-                                    const readTime = new Date(r.last_read_at).getTime();
-                                    return !isNaN(readTime) && readTime >= messageTime - 1000;
-                                  });
+                              {/* Delivered / Seen for last sent message by me */}
+                              {isMe && isLastMessage && (
+                                <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground ml-1">
+                                  &bull;
+                                  {(() => {
+                                    // Check if any other user has read after this message was created
+                                    const messageTime = new Date(c.created_at).getTime();
+                                    const otherReads = ticketReads.filter((r) => {
+                                      if (r.user_id === currentUserId) return false;
+                                      const readTime = new Date(r.last_read_at).getTime();
+                                      return !isNaN(readTime) && readTime >= messageTime - 1000;
+                                    });
 
-                                  if (otherReads.length > 0) {
+                                    if (otherReads.length > 0) {
+                                      return (
+                                        <span className="text-primary font-semibold">
+                                          Seen
+                                        </span>
+                                      );
+                                    }
                                     return (
-                                      <span className="text-primary font-semibold">
-                                        Seen
+                                      <span className="text-muted-foreground">
+                                        Delivered
                                       </span>
                                     );
-                                  }
-                                  return (
-                                    <span className="text-muted-foreground">
-                                      Delivered
-                                    </span>
-                                  );
-                                })()}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                                  })()}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
+                  );
                 })
+              )}
+
+              {/* Centered Ticket Closed Notice with Rejection / Resolution Note */}
+              {isClosedForClient && (
+                <div className="flex justify-center pt-5 pb-2 px-2 animate-in fade-in-0 duration-200">
+                  {isRejected ? (
+                    <div className="w-full max-w-md rounded-2xl border border-destructive/30 bg-destructive/5 dark:bg-destructive/10 px-4 py-3 text-center space-y-1.5 shadow-2xs">
+                      <div className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-destructive">
+                        <XCircle className="size-4 shrink-0" />
+                        <span>Ticket Closed &mdash; Rejected</span>
+                      </div>
+                      <div className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap break-words">
+                        <span className="font-semibold text-destructive">Rejection Note: </span>
+                        {ticket.rejection_reason?.trim()
+                          ? ticket.rejection_reason
+                          : "This ticket was marked as rejected and closed."}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 px-4 py-3 text-center space-y-1.5 shadow-2xs">
+                      <div className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="size-4 shrink-0" />
+                        <span>Ticket Closed &mdash; Resolved</span>
+                      </div>
+                      <div className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap break-words">
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          Resolution Note:{" "}
+                        </span>
+                        {ticket.dev_notes?.trim()
+                          ? ticket.dev_notes
+                          : "This issue has been marked as resolved and closed."}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </CardContent>
 
             {/* Chat Input Footer */}
             {isClosedForClient && !isStaff ? (
               <CardFooter className="shrink-0 border-t border-border/70 p-4 bg-muted/20">
-                <div className="w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center space-y-1 shadow-2xs">
-                  <div className="flex items-center justify-center gap-2 font-bold text-xs text-emerald-800 dark:text-emerald-200">
-                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>This issue has been resolved and closed</span>
+                <div
+                  className={`w-full rounded-2xl border p-4 text-center space-y-1 shadow-2xs ${isRejected
+                    ? "border-destructive/30 bg-destructive/10"
+                    : "border-emerald-500/30 bg-emerald-500/10"
+                    }`}
+                >
+                  <div
+                    className={`flex items-center justify-center gap-2 font-bold text-xs ${isRejected
+                      ? "text-destructive"
+                      : "text-emerald-800 dark:text-emerald-200"
+                      }`}
+                  >
+                    {isRejected ? (
+                      <XCircle className="size-4 text-destructive shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    )}
+                    <span>
+                      {isRejected
+                        ? "This ticket has been rejected and closed"
+                        : "This issue has been resolved and closed"}
+                    </span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed max-w-md mx-auto">
-                    You are not allowed to chat anymore because this ticket has been completed. If you still have other inquiries or issues, please open a new ticket or contact support.
+                    {isRejected
+                      ? "You are not allowed to chat anymore because this ticket has been rejected. Please review the rejection note above or open a new ticket if needed."
+                      : "You are not allowed to chat anymore because this ticket has been completed. If you still have other inquiries or issues, please open a new ticket or contact support."}
                   </p>
                 </div>
               </CardFooter>
@@ -1686,7 +1875,11 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
                     <ShieldCheck className="size-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
                     <div className="space-y-0.5 text-left">
                       <div className="font-semibold text-xs flex items-center gap-1.5">
-                        <span>Issue is resolved and closed for Client</span>
+                        <span>
+                          {isRejected
+                            ? "Ticket is rejected and closed for Client"
+                            : "Issue is resolved and closed for Client"}
+                        </span>
                         <Badge variant="outline" className="text-[9px] px-1 py-0 border-purple-500/40 text-purple-600 dark:text-purple-400">
                           Internal Staff Mode
                         </Badge>
@@ -1814,8 +2007,8 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
                         editingComment
                           ? "Edit message... (Enter to save, Esc to cancel)"
                           : isClosedForClient && isStaff
-                          ? "Write internal staff message (Client will NOT see this)..."
-                          : "Type a message or reply to the ticket..."
+                            ? "Write internal staff message (Client will NOT see this)..."
+                            : "Type a message or reply to the ticket..."
                       }
                       className="min-h-9 max-h-28 py-2 text-xs border-0 shadow-none focus-visible:ring-0 focus-visible:outline-none bg-transparent resize-none flex-1"
                       onKeyDown={(e) => {
@@ -1852,6 +2045,139 @@ export function TicketDetailConversation({ ticketId, initialRole }: TicketDetail
           </Card>
         </div>
       </div>
+
+      {/* Staff Reject / Resolve Confirmation Dialog */}
+      <Dialog
+        open={statusActionModal !== null}
+        onOpenChange={(open) => {
+          if (!open && !submittingStatusAction) {
+            setStatusActionModal(null);
+            setStatusActionError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle
+              className={`flex items-center gap-2 ${statusActionModal === "REJECTED"
+                ? "text-destructive"
+                : "text-emerald-600 dark:text-emerald-400"
+                }`}
+            >
+              {statusActionModal === "REJECTED" ? (
+                <>
+                  <XCircle className="size-5 shrink-0" />
+                  Confirm Ticket Rejection
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="size-5 shrink-0" />
+                  Confirm Ticket Resolution
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              {statusActionModal === "REJECTED"
+                ? `Are you sure you want to reject ${ticket.ticket_number}? Please provide a reason/remarks. This note will be visible to the client in the chat.`
+                : `Are you sure you want to mark ${ticket.ticket_number} as resolved? Please provide your resolution notes/remarks. This note will be visible to the client in the chat.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleConfirmStatusAction} className="space-y-4 pt-1">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="ticket-action-remarks"
+                className={`text-xs font-semibold ${statusActionError && !statusActionRemarks.trim() ? "text-destructive" : ""
+                  }`}
+              >
+                {statusActionModal === "REJECTED"
+                  ? "Rejection Reason / Remarks"
+                  : "Resolution Notes / Remarks"}{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="ticket-action-remarks"
+                rows={4}
+                value={statusActionRemarks}
+                onChange={(e) => {
+                  setStatusActionRemarks(e.target.value);
+                  if (statusActionError) setStatusActionError(null);
+                }}
+                placeholder={
+                  statusActionModal === "REJECTED"
+                    ? "Enter reason for rejecting this ticket..."
+                    : "Enter resolution summary, fixes, or remarks..."
+                }
+                className={`text-xs resize-none ${statusActionError && !statusActionRemarks.trim()
+                  ? "border-destructive focus-visible:ring-destructive focus-visible:border-destructive"
+                  : ""
+                  }`}
+              />
+              {statusActionError && (
+                <p className="text-[11px] font-medium text-destructive">
+                  {statusActionError}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setStatusActionModal(null);
+                  setStatusActionError(null);
+                }}
+                disabled={submittingStatusAction}
+                className="text-xs"
+              >
+                Cancel
+              </Button>
+              {statusActionModal === "REJECTED" ? (
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  size="sm"
+                  disabled={submittingStatusAction}
+                  className="text-xs"
+                >
+                  {submittingStatusAction ? (
+                    <>
+                      <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                      Rejecting...
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="size-3.5 mr-1.5" />
+                      Confirm Rejection
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submittingStatusAction}
+                  className="text-xs bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                >
+                  {submittingStatusAction ? (
+                    <>
+                      <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                      Resolving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="size-3.5 mr-1.5" />
+                      Confirm Resolution
+                    </>
+                  )}
+                </Button>
+              )}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Client Report Dialog */}
       <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>

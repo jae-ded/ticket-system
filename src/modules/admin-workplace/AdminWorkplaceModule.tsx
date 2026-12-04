@@ -5,6 +5,7 @@ import { SystemTypesTab } from "./components/system-types-tab";
 import { SystemChoicesTab } from "./components/system-choices-tab";
 import { UserRolesTab } from "./components/user-roles-tab";
 import { PmScopeTab } from "./components/pm-scope-tab";
+import { TechScopeTab } from "./components/tech-scope-tab";
 import { ReportsTab } from "./components/reports-tab";
 import { GroupChatsTab } from "./components/group-chats-tab";
 import { AdminTicketsTab } from "./components/admin-tickets-tab";
@@ -19,6 +20,7 @@ export default function AdminWorkplaceModule() {
       {activeTab === "choices" && <SystemChoicesTab />}
       {activeTab === "roles" && <UserRolesTab />}
       {activeTab === "pm-scope" && <PmScopeTab />}
+      {activeTab === "tech-scope" && <TechScopeTab />}
       {activeTab === "reports" && <ReportsTab />}
       {activeTab === "group-chats" && <GroupChatsTab />}
       {activeTab === "tickets" && <AdminTicketsTab />}

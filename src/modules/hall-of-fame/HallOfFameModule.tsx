@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Award,
   AlertCircle,
+  TrendingUp,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -38,6 +42,19 @@ import {
   Cell,
 } from "recharts";
 
+const LINE_COLORS = [
+  "#10b981",
+  "#3b82f6",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
+  "#ef4444",
+  "#84cc16",
+  "#f97316",
+  "#14b8a6",
+];
+
 type TimeRange = "this_week" | "last_week" | "this_month" | "all_time";
 
 interface CategoryStat {
@@ -45,6 +62,7 @@ interface CategoryStat {
   name: string;
   description?: string;
   ticketVolume: number;
+  bugVolume: number;
   respondedCount: number;
   avgResponseMinutes: number | null;
   resolvedCount: number;
@@ -58,6 +76,7 @@ interface PmStat {
   avatarUrl?: string;
   assignedCategory: string;
   ticketVolume: number;
+  bugVolume: number;
   respondedCount: number;
   avgResponseMinutes: number | null;
   resolvedCount: number;
@@ -92,19 +111,32 @@ interface HallOfFameData {
       fastestResolution: PmStat[];
     };
   };
+  yearlyTrends?: {
+    year: number;
+    availableYears: number[];
+    bySystem: {
+      series: { id: string; name: string }[];
+      data: Record<string, string | number>[];
+    };
+    byPm: {
+      series: { id: string; name: string }[];
+      data: Record<string, string | number>[];
+    };
+  };
 }
 
 export default function HallOfFameModule() {
   const [timeRange, setTimeRange] = useState<TimeRange>("this_week");
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [data, setData] = useState<HallOfFameData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = async (range: TimeRange) => {
+  const fetchData = async (range: TimeRange, year: number) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/hall-of-fame?timeRange=${range}`);
+      const res = await fetch(`/api/hall-of-fame?timeRange=${range}&year=${year}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error || "Failed to load Hall of Fame reports");
@@ -119,8 +151,8 @@ export default function HallOfFameModule() {
   };
 
   useEffect(() => {
-    fetchData(timeRange);
-  }, [timeRange]);
+    fetchData(timeRange, selectedYear);
+  }, [timeRange, selectedYear]);
 
   const formatMinutes = (minutes: number | null): string => {
     if (minutes === null || minutes === undefined) return "No data";
@@ -260,7 +292,7 @@ export default function HallOfFameModule() {
           <Button
             variant="outline"
             size="icon"
-            onClick={() => fetchData(timeRange)}
+            onClick={() => fetchData(timeRange, selectedYear)}
             disabled={loading}
             className="size-9 rounded-xl border-border/60 hover:bg-muted"
             title="Refresh metrics"
@@ -357,7 +389,7 @@ export default function HallOfFameModule() {
                 </div>
                 <CardTitle className="text-lg font-bold pt-2">Lowest Ticket Volume</CardTitle>
                 <CardDescription className="text-xs">
-                  Fewest tickets filed (cleanest & highest quality systems)
+                  Fewest bug tickets filed (excludes Human Error / Assistance Only)
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -369,9 +401,9 @@ export default function HallOfFameModule() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Tickets Filed:</span>
+                    <span className="text-xs text-muted-foreground">Bug Tickets:</span>
                     <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold">
-                      {categoryChampions.volume?.ticketVolume ?? 0} ticket(s)
+                      {categoryChampions.volume?.bugVolume ?? 0} bug(s)
                     </Badge>
                   </div>
                 </div>
@@ -384,9 +416,9 @@ export default function HallOfFameModule() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Tickets Filed:</span>
+                    <span className="text-xs text-muted-foreground">Bug Tickets:</span>
                     <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold">
-                      {pmChampions.volume?.ticketVolume ?? 0} ticket(s)
+                      {pmChampions.volume?.bugVolume ?? 0} bug(s)
                     </Badge>
                   </div>
                 </div>
@@ -653,6 +685,104 @@ export default function HallOfFameModule() {
                 </Card>
               </div>
 
+              {/* Per System Yearly Ticket Trend Line Graph */}
+              {data.yearlyTrends && (
+                <Card className="border-border/60 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                          <TrendingUp className="size-4 text-emerald-500" />
+                          Yearly Ticket Trend by System / Project ({data.yearlyTrends.year})
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          Monthly number of tickets per system across {data.yearlyTrends.year}
+                        </CardDescription>
+                      </div>
+                      <select
+                        aria-label="Select year for system trend"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                        className="h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 w-fit"
+                      >
+                        {data.yearlyTrends.availableYears.map((yr) => (
+                          <option key={yr} value={yr}>
+                            Year {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="h-80 pt-2">
+                    {data.yearlyTrends.bySystem.series.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No system data available for this year.
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={data.yearlyTrends.bySystem.data}
+                          margin={{ top: 10, right: 20, left: -15, bottom: 10 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (active && payload && payload.length) {
+                                return (
+                                  <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs space-y-1">
+                                    <p className="font-bold text-foreground border-b border-border/60 pb-1">
+                                      {label} {data.yearlyTrends?.year}
+                                    </p>
+                                    {payload.map((entry) => (
+                                      <div key={String(entry.dataKey)} className="flex items-center justify-between gap-3">
+                                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                                          <span
+                                            className="size-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: entry.color }}
+                                          />
+                                          {entry.name}
+                                        </span>
+                                        <span className="font-mono font-semibold text-foreground">
+                                          {entry.value} ticket(s)
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: "11px" }} />
+                          {data.yearlyTrends.bySystem.series.map((sys, idx) => (
+                            <Line
+                              key={sys.id}
+                              type="monotone"
+                              dataKey={sys.id}
+                              name={sys.name}
+                              stroke={LINE_COLORS[idx % LINE_COLORS.length]}
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                              activeDot={{ r: 5 }}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Category Leaderboard Table */}
               <Card className="border-border/60 shadow-xs">
                 <CardHeader className="pb-3">
@@ -716,10 +846,19 @@ export default function HallOfFameModule() {
                                 </div>
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="font-mono font-bold text-sm">
-                                  {cat.ticketVolume}
-                                </span>
-                                <span className="text-xs text-muted-foreground ml-1">tickets</span>
+                                  <div className="flex flex-col items-center">
+                                    <div>
+                                      <span className="font-mono font-bold text-sm">
+                                        {cat.ticketVolume}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground ml-1">tickets</span>
+                                    </div>
+                                    {cat.bugVolume !== cat.ticketVolume && (
+                                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                        ({cat.bugVolume} bugs)
+                                      </span>
+                                    )}
+                                  </div>
                               </TableCell>
                               <TableCell className="text-center">
                                 <Badge variant="secondary" className="font-mono text-xs">
@@ -736,16 +875,16 @@ export default function HallOfFameModule() {
                                   <div className="w-24 bg-muted rounded-full h-1.5 overflow-hidden">
                                     <div
                                       className={`h-full rounded-full ${
-                                        cat.ticketVolume === 0
+                                        cat.bugVolume === 0
                                           ? "w-full bg-emerald-500"
-                                          : cat.ticketVolume <= 2
+                                          : cat.bugVolume <= 2
                                           ? "w-3/4 bg-blue-500"
                                           : "w-1/3 bg-amber-500"
                                       }`}
                                     />
                                   </div>
                                   <span className="text-[10px] text-muted-foreground">
-                                    {cat.ticketVolume === 0 ? "Exceptional" : cat.ticketVolume <= 2 ? "High Stability" : "Active Flow"}
+                                    {cat.bugVolume === 0 ? "Exceptional" : cat.bugVolume <= 2 ? "High Stability" : "Active Flow"}
                                   </span>
                                 </div>
                               </TableCell>
@@ -929,6 +1068,104 @@ export default function HallOfFameModule() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Per PM Yearly Ticket Trend Line Graph */}
+              {data.yearlyTrends && (
+                <Card className="border-border/60 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                          <TrendingUp className="size-4 text-purple-500" />
+                          Yearly Ticket Trend by Project Manager ({data.yearlyTrends.year})
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          Monthly number of tickets handled per PM across {data.yearlyTrends.year}
+                        </CardDescription>
+                      </div>
+                      <select
+                        aria-label="Select year for PM trend"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                        className="h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 w-fit"
+                      >
+                        {data.yearlyTrends.availableYears.map((yr) => (
+                          <option key={yr} value={yr}>
+                            Year {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="h-80 pt-2">
+                    {data.yearlyTrends.byPm.series.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No PM data available for this year.
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={data.yearlyTrends.byPm.data}
+                          margin={{ top: 10, right: 20, left: -15, bottom: 10 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (active && payload && payload.length) {
+                                return (
+                                  <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs space-y-1">
+                                    <p className="font-bold text-foreground border-b border-border/60 pb-1">
+                                      {label} {data.yearlyTrends?.year}
+                                    </p>
+                                    {payload.map((entry) => (
+                                      <div key={String(entry.dataKey)} className="flex items-center justify-between gap-3">
+                                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                                          <span
+                                            className="size-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: entry.color }}
+                                          />
+                                          {entry.name}
+                                        </span>
+                                        <span className="font-mono font-semibold text-foreground">
+                                          {entry.value} ticket(s)
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: "11px" }} />
+                          {data.yearlyTrends.byPm.series.map((pm, idx) => (
+                            <Line
+                              key={pm.id}
+                              type="monotone"
+                              dataKey={pm.id}
+                              name={pm.name}
+                              stroke={LINE_COLORS[idx % LINE_COLORS.length]}
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                              activeDot={{ r: 5 }}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
 
               {/* PM Leaderboard Table */}
               <Card className="border-border/60 shadow-xs">

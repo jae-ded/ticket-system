@@ -132,7 +132,7 @@ export function UserRolesTab() {
       <div>
         <h2 className="text-xl font-bold tracking-tight">User Roles Management</h2>
         <p className="text-sm text-muted-foreground">
-          Manage system privileges, change user roles (CLIENT, PM, DEV, ADMIN), and reset user passwords.
+          Manage system privileges, change user roles (CLIENT, PM, DEV, TECH, ADMIN), and reset user passwords.
         </p>
       </div>
 
@@ -162,6 +162,7 @@ export function UserRolesTab() {
             <option value="CLIENT">Client</option>
             <option value="PM">Project Manager (PM)</option>
             <option value="DEV">Developer (DEV)</option>
+            <option value="TECH">Tech Support (TECH)</option>
             <option value="ADMIN">Administrator</option>
           </select>
         </div>
@@ -219,6 +220,7 @@ export function UserRolesTab() {
                         <option value="CLIENT">CLIENT</option>
                         <option value="PM">PROJECT MANAGER (PM)</option>
                         <option value="DEV">DEVELOPER (DEV)</option>
+                        <option value="TECH">TECH SUPPORT (TECH)</option>
                         <option value="ADMIN">ADMINISTRATOR</option>
                       </select>
                     </div>
