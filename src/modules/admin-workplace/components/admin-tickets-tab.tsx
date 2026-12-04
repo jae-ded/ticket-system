@@ -203,7 +203,7 @@ export function AdminTicketsTab() {
               Tickets Visibility (Admin Only)
             </CardTitle>
             <CardDescription className="text-xs">
-              Toggle tickets to hide them from Admin views (My Tickets, PM Workplace, and Dev Workplace). PM and Dev accounts are not affected.
+              Toggle tickets to hide them from Admin views (My Tickets, Heads Workspace, and Dev Workspace). PM and Dev accounts are not affected.
             </CardDescription>
           </div>
 

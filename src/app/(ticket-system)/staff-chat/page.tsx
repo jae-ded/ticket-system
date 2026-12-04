@@ -20,7 +20,12 @@ export const instant = false;
 export default async function StaffChatPage() {
   const headerUser = await getHeaderUser();
 
-  if (headerUser.role !== "PM" && headerUser.role !== "DEV" && headerUser.role !== "ADMIN") {
+  if (
+    headerUser.role !== "PM" &&
+    headerUser.role !== "DEV" &&
+    headerUser.role !== "TECH" &&
+    headerUser.role !== "ADMIN"
+  ) {
     redirect("/dashboard");
   }
 

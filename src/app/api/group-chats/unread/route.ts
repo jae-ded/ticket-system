@@ -20,7 +20,7 @@ export async function GET() {
 
     const role = profile?.role || "CLIENT";
     if (role === "CLIENT") {
-      return NextResponse.json({ unread: { pm: 0, dev: 0, staff: 0 } });
+      return NextResponse.json({ unread: { pm: 0, dev: 0, tech: 0, staff: 0 } });
     }
 
     // Fetch user's last_read_at timestamps
@@ -39,14 +39,17 @@ export async function GET() {
     // Role visibility:
     // PM: PM chat, Staff chat
     // DEV: Dev chat, Staff chat
-    // ADMIN: PM chat, Dev chat, Staff chat
+    // TECH: Tech chat, Staff chat
+    // ADMIN: PM chat, Dev chat, Tech chat, Staff chat
     const canAccessPm = role === "PM" || role === "ADMIN";
     const canAccessDev = role === "DEV" || role === "ADMIN";
-    const canAccessStaff = role === "PM" || role === "DEV" || role === "ADMIN";
+    const canAccessTech = role === "TECH" || role === "ADMIN";
+    const canAccessStaff =
+      role === "PM" || role === "DEV" || role === "TECH" || role === "ADMIN";
 
     const defaultEpoch = new Date(0).toISOString();
 
-    const [pmCount, devCount, staffCount] = await Promise.all([
+    const [pmCount, devCount, techCount, staffCount] = await Promise.all([
       canAccessPm
         ? supabase
             .from("pm_chat_messages")
@@ -60,6 +63,14 @@ export async function GET() {
             .from("dev_chat_messages")
             .select("id", { count: "exact", head: true })
             .gt("created_at", readMap.dev || defaultEpoch)
+            .neq("user_id", user.id)
+            .eq("is_deleted", false)
+        : Promise.resolve({ count: 0 }),
+      canAccessTech
+        ? supabase
+            .from("tech_chat_messages")
+            .select("id", { count: "exact", head: true })
+            .gt("created_at", readMap.tech || defaultEpoch)
             .neq("user_id", user.id)
             .eq("is_deleted", false)
         : Promise.resolve({ count: 0 }),
@@ -77,6 +88,7 @@ export async function GET() {
       unread: {
         pm: pmCount.count || 0,
         dev: devCount.count || 0,
+        tech: techCount.count || 0,
         staff: staffCount.count || 0,
       },
     });

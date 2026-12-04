@@ -40,7 +40,11 @@ export async function GET(
       .single();
 
     const userRole = profile?.role || "CLIENT";
-    const isStaff = userRole === "ADMIN" || userRole === "PM" || userRole === "DEV";
+    const isStaff =
+      userRole === "ADMIN" ||
+      userRole === "PM" ||
+      userRole === "DEV" ||
+      userRole === "TECH";
 
     // 1. Fetch ticket details
     const { data: ticket, error: ticketError } = await supabase
@@ -170,7 +174,11 @@ export async function POST(
 
     const userRole = profile?.role || "CLIENT";
     const senderName = profile?.full_name || user.email?.split("@")[0] || "User";
-    const isStaff = userRole === "ADMIN" || userRole === "PM" || userRole === "DEV";
+    const isStaff =
+      userRole === "ADMIN" ||
+      userRole === "PM" ||
+      userRole === "DEV" ||
+      userRole === "TECH";
     const isClosed = ticket?.status === "RESOLVED" || ticket?.status === "REJECTED";
 
     // 2. Block client if issue is resolved/closed
@@ -391,9 +399,13 @@ export async function PATCH(
         .eq("id", user.id)
         .single();
 
-      if (userProfile?.role !== "PM" && userProfile?.role !== "ADMIN") {
+      if (
+        userProfile?.role !== "PM" &&
+        userProfile?.role !== "ADMIN" &&
+        userProfile?.role !== "TECH"
+      ) {
         return NextResponse.json(
-          { error: "Only PMs and Admins can transfer tickets to another system." },
+          { error: "Only Heads, Tech Support, and Admins can transfer tickets to another system." },
           { status: 403 }
         );
       }

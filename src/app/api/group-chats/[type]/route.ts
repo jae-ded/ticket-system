@@ -2,24 +2,30 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendNotification } from "@/lib/notifications";
 
-const VALID_CHAT_TYPES = ["pm", "dev", "staff"] as const;
+const VALID_CHAT_TYPES = ["pm", "dev", "tech", "staff"] as const;
 type ChatType = typeof VALID_CHAT_TYPES[number];
 
 const ROLE_PERMISSIONS: Record<ChatType, string[]> = {
   pm: ["PM", "ADMIN"],
   dev: ["DEV", "ADMIN"],
-  staff: ["PM", "DEV", "ADMIN"],
+  tech: ["TECH", "ADMIN"],
+  staff: ["PM", "DEV", "TECH", "ADMIN"],
 };
 
 const TABLE_MAP: Record<ChatType, string> = {
   pm: "pm_chat_messages",
   dev: "dev_chat_messages",
+  tech: "tech_chat_messages",
   staff: "staff_chat_messages",
 };
 
-const SETTING_KEY_MAP: Record<ChatType, "pm_chat_enabled" | "dev_chat_enabled" | "staff_chat_enabled"> = {
+const SETTING_KEY_MAP: Record<
+  ChatType,
+  "pm_chat_enabled" | "dev_chat_enabled" | "tech_chat_enabled" | "staff_chat_enabled"
+> = {
   pm: "pm_chat_enabled",
   dev: "dev_chat_enabled",
+  tech: "tech_chat_enabled",
   staff: "staff_chat_enabled",
 };
 
@@ -289,18 +295,30 @@ export async function POST(
       return NextResponse.json({ error: insertErr.message }, { status: 400 });
     }
 
-    // Process @everyone and @<fullname> mentions for notifications
+    // Dispatch notifications to all eligible members of this chat room (PM, Dev, or Staff Chat)
     try {
       const senderName = profile?.full_name || user.email?.split("@")[0] || "Team Member";
-      const chatRoomName = chatType === "pm" ? "PM Chat" : chatType === "dev" ? "Dev Chat" : "Staff Chat";
+      const chatRoomName =
+        chatType === "pm"
+          ? "PM Chat"
+          : chatType === "dev"
+          ? "Dev Chat"
+          : chatType === "tech"
+          ? "Tech Chat"
+          : "Staff Chat";
       const actionUrl = `/${chatType}-chat`;
+      const preview = messageText
+        ? messageText.slice(0, 80)
+        : attachments.length > 0
+          ? "Sent an attachment"
+          : "Sent a message";
 
       const { data: eligibleProfiles } = await supabase
         .from("profiles")
         .select("id, full_name, email, role")
         .in("role", allowedRoles);
 
-      const targetUserIds = new Set<string>();
+      const mentionedUserIds = new Set<string>();
 
       // Check for @everyone or @all (case-insensitive)
       const hasEveryone = /@(everyone|all)\b/i.test(messageText);
@@ -308,35 +326,42 @@ export async function POST(
       if (hasEveryone) {
         eligibleProfiles?.forEach((p) => {
           if (p.id !== user.id) {
-            targetUserIds.add(p.id);
+            mentionedUserIds.add(p.id);
           }
         });
-      } else {
-        // Match specific names: e.g. @Full Name or @"Full Name" or @FirstName
+      } else if (messageText) {
+        // Match specific names: e.g. @Full Name
         eligibleProfiles?.forEach((p) => {
           if (p.id === user.id || !p.full_name) return;
           const escapedName = p.full_name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           const nameRegex = new RegExp(`@${escapedName}\\b`, "i");
           if (nameRegex.test(messageText)) {
-            targetUserIds.add(p.id);
+            mentionedUserIds.add(p.id);
           }
         });
       }
 
-      for (const targetId of targetUserIds) {
-        await sendNotification({
-          userId: targetId,
-          type: "CHAT_MENTION",
-          title: `${chatRoomName}: Mention from ${senderName}`,
-          message: `${senderName}: ${messageText.slice(0, 80)}`,
-          actorId: user.id,
-          actorName: senderName,
-          actionUrl,
-          groupKey: `chat-${chatType}`,
-        });
-      }
+      const recipients = (eligibleProfiles || []).filter((p) => p.id !== user.id);
+
+      await Promise.all(
+        recipients.map((recipient) => {
+          const isMentioned = mentionedUserIds.has(recipient.id);
+          return sendNotification({
+            userId: recipient.id,
+            type: isMentioned ? "CHAT_MENTION" : "CHAT_MESSAGE",
+            title: isMentioned
+              ? `${chatRoomName}: Mention from ${senderName}`
+              : chatRoomName,
+            message: `${senderName}: ${preview}`,
+            actorId: user.id,
+            actorName: senderName,
+            actionUrl,
+            groupKey: `chat-${chatType}`,
+          });
+        })
+      );
     } catch (notifErr) {
-      console.error("Failed to send chat mention notifications:", notifErr);
+      console.error("Failed to send group chat notifications:", notifErr);
     }
 
     return NextResponse.json({

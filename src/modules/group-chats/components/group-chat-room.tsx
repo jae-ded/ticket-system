@@ -26,6 +26,7 @@ import {
   Pencil,
   Upload,
   AtSign,
+  Wrench,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -102,11 +103,11 @@ interface ChatMessage {
 }
 
 interface GroupChatRoomProps {
-  chatType: "pm" | "dev" | "staff";
+  chatType: "pm" | "dev" | "tech" | "staff";
   title: string;
   subtitle: string;
   allowedRolesLabel: string;
-  icon?: "pm" | "dev" | "staff";
+  icon?: "pm" | "dev" | "tech" | "staff";
 }
 
 function formatMessageDate(dateStr: string) {
@@ -1294,7 +1295,14 @@ export function GroupChatRoom({
     }
   };
 
-  const HeaderIcon = icon === "pm" ? Users : icon === "dev" ? Code2 : Layers;
+  const HeaderIcon =
+    icon === "pm"
+      ? Users
+      : icon === "dev"
+      ? Code2
+      : icon === "tech"
+      ? Wrench
+      : Layers;
 
   if (loading) {
     return (

@@ -243,7 +243,7 @@ export function PmScopeTab() {
             Project Managers Scope List ({filteredPMs.length})
           </CardTitle>
           <CardDescription className="text-xs">
-            Binding system categories to a PM restricts their PM Workplace backlog strictly to tickets belonging to those categories
+            Binding system categories to a PM restricts their Heads Workspace backlog strictly to tickets belonging to those categories
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">

@@ -22,6 +22,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { useBranding } from "@/components/shared/branding-provider";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "cn";
 import type { HeaderUser } from "./app-sidebar/nav-user";
@@ -130,6 +131,8 @@ function getNotificationIcon(type: string) {
       return <ArrowRightLeft className="size-3.5 text-blue-500" />;
     case "CHAT_MENTION":
       return <AtSign className="size-3.5 text-amber-500" />;
+    case "CHAT_MESSAGE":
+      return <MessageSquare className="size-3.5 text-primary" />;
     case "REPORT_NEW":
       return <ShieldAlert className="size-3.5 text-destructive" />;
     case "PASSWORD_CHANGED":
@@ -144,15 +147,32 @@ function getNotificationIcon(type: string) {
 export function NotificationBell({ user }: { user: HeaderUser }) {
   const router = useRouter();
   const pathname = usePathname();
+  const branding = useBranding();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
+  const [testStatus, setTestStatus] = useState<string | null>(null);
+  const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
+  const notifSeqRef = useRef(0);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
+    if (typeof window === "undefined") return;
+    if ("Notification" in window) {
       setPermission(Notification.permission);
+    }
+    // Register lightweight Service Worker for native Windows 11 Notification Center persistence
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then(() => navigator.serviceWorker.ready)
+        .then((readyReg) => {
+          swRegRef.current = readyReg;
+        })
+        .catch(() => {
+          // fallback to standard Notification API
+        });
     }
   }, []);
 
@@ -167,8 +187,8 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
   }, []);
 
   const showDesktopNotification = useCallback(
-    (item: NotificationItem) => {
-      if (typeof window === "undefined") return;
+    async (item: NotificationItem): Promise<string> => {
+      if (typeof window === "undefined") return "unsupported";
 
       // Subtle audio ping
       try {
@@ -188,34 +208,79 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
         // audio playback error ignore
       }
 
-      if (!("Notification" in window)) return;
-      if (Notification.permission !== "granted") return;
+      if (!window.isSecureContext) {
+        return "Blocked: Open app via localhost or HTTPS for desktop notifications.";
+      }
+      if (!("Notification" in window)) {
+        return "This browser does not support desktop notifications.";
+      }
+      if (Notification.permission !== "granted") {
+        return `Permission is "${Notification.permission}". Allow notifications in browser site settings.`;
+      }
 
+      const appName = branding.project_name || "TicketFlow";
+      const rawTitle = item.ticket_number
+        ? `${item.ticket_number} • ${getCleanTitle(item)}`
+        : item.title || "New Notification";
+      const notifTitle = `${appName} — ${rawTitle}`;
+      const notifBody = item.message || "You have a new notification.";
+      const notifIcon = branding.logo_url || "/favicon.ico";
+      const targetUrl =
+        item.action_url || (item.ticket_id ? `/tickets/${item.ticket_id}` : "/dashboard");
+
+      notifSeqRef.current += 1;
+      const uniqueTag = `${item.id || item.group_key || "notif"}-${notifSeqRef.current}`;
+
+      // 1. Try active Service Worker showNotification (best for Windows 11 Notification Center)
       try {
-        const notifTitle = item.ticket_number
-          ? `${item.ticket_number} • ${getCleanTitle(item)}`
-          : item.title || "Vertex Ticket";
+        let swReg = swRegRef.current;
+        if ((!swReg || !swReg.active) && "serviceWorker" in navigator) {
+          swReg = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 800)),
+          ]);
+          if (swReg) swRegRef.current = swReg;
+        }
 
+        if (swReg?.active && typeof swReg.showNotification === "function") {
+          const swOptions: NotificationOptions & { renotify?: boolean } = {
+            body: notifBody,
+            icon: notifIcon,
+            tag: uniqueTag,
+            renotify: true,
+            silent: false,
+            requireInteraction: false,
+            data: { url: targetUrl },
+          };
+          await swReg.showNotification(notifTitle, swOptions);
+          return "Sent to Windows 11! If not visible, turn OFF Do Not Disturb & enable browser in Windows Notifications.";
+        }
+      } catch {
+        // Fall through cleanly to window.Notification
+      }
+
+      // 2. Fallback to window.Notification
+      try {
         const notif = new Notification(notifTitle, {
-          body: item.message || "You have a new notification.",
-          tag: item.group_key || item.id,
+          body: notifBody,
+          icon: notifIcon,
+          tag: uniqueTag,
+          silent: false,
           requireInteraction: false,
         });
 
         notif.onclick = () => {
           window.focus();
           notif.close();
-          if (item.action_url) {
-            router.push(item.action_url);
-          } else if (item.ticket_id) {
-            router.push(`/tickets/${item.ticket_id}`);
-          }
+          router.push(targetUrl);
         };
+        return "Sent via browser! If not visible, turn OFF Do Not Disturb & enable browser in Windows Notifications.";
       } catch (err) {
         console.error("Desktop notification error:", err);
+        return `Error: ${err instanceof Error ? err.message : "Failed to show notification"}`;
       }
     },
-    [router]
+    [branding.logo_url, branding.project_name, router]
   );
 
   const showDesktopNotificationRef = useRef(showDesktopNotification);
@@ -453,22 +518,62 @@ export function NotificationBell({ user }: { user: HeaderUser }) {
               </Badge>
             )}
           </div>
-          {unreadCount > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={loading}
-              onClick={handleMarkAllRead}
-              className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground flex items-center gap-1 font-normal"
-            >
-              <CheckCheck className="size-3" />
-              <span>Mark all as read</span>
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            {permission === "granted" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={async () => {
+                  const status = await showDesktopNotification({
+                    id: "test-notif",
+                    user_id: user.id || "",
+                    type: "SYSTEM",
+                    title: "Desktop Notifications Active",
+                    message: "Notifications will now appear in your Windows 11 Notification Center.",
+                    is_read: false,
+                    stack_count: 1,
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString(),
+                  });
+                  setTestStatus(status);
+                }}
+                className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground flex items-center gap-1 font-normal"
+                title="Send a test notification to Windows 11 Notification Center"
+              >
+                <BellRing className="size-3" />
+                <span>Test</span>
+              </Button>
+            )}
+            {unreadCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={loading}
+                onClick={handleMarkAllRead}
+                className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground flex items-center gap-1 font-normal"
+              >
+                <CheckCheck className="size-3" />
+                <span>Mark all as read</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Desktop Notification Status / Test Banner */}
+        {testStatus && (
+          <div className="bg-muted/60 border-b border-border/60 px-3.5 py-2 text-[11px] text-foreground flex items-center justify-between gap-2">
+            <span className="leading-snug">{testStatus}</span>
+            <button
+              type="button"
+              onClick={() => setTestStatus(null)}
+              className="text-muted-foreground hover:text-foreground text-[10px] shrink-0 cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        )}
         {permission === "default" ? (
           <div className="bg-primary/10 border-b border-primary/20 px-3.5 py-2 flex items-center justify-between text-[11px] text-foreground">
             <div className="flex items-center gap-1.5 font-medium">

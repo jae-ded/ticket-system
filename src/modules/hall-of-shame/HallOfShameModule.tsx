@@ -29,6 +29,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -37,6 +40,19 @@ import {
   Cell,
 } from "recharts";
 
+const LINE_COLORS = [
+  "#f43f5e",
+  "#f97316",
+  "#f59e0b",
+  "#8b5cf6",
+  "#3b82f6",
+  "#ec4899",
+  "#06b6d4",
+  "#10b981",
+  "#84cc16",
+  "#14b8a6",
+];
+
 type TimeRange = "this_week" | "last_week" | "this_month" | "all_time";
 
 interface CategoryStat {
@@ -44,6 +60,7 @@ interface CategoryStat {
   name: string;
   description?: string;
   ticketVolume: number;
+  bugVolume: number;
   respondedCount: number;
   unrespondedCount: number;
   avgResponseMinutes: number | null;
@@ -58,6 +75,7 @@ interface PmStat {
   avatarUrl?: string;
   assignedCategory: string;
   ticketVolume: number;
+  bugVolume: number;
   respondedCount: number;
   unrespondedCount: number;
   avgResponseMinutes: number | null;
@@ -93,19 +111,32 @@ interface HallOfShameData {
       slowestResolution: PmStat[];
     };
   };
+  yearlyTrends?: {
+    year: number;
+    availableYears: number[];
+    bySystem: {
+      series: { id: string; name: string }[];
+      data: Record<string, string | number>[];
+    };
+    byPm: {
+      series: { id: string; name: string }[];
+      data: Record<string, string | number>[];
+    };
+  };
 }
 
 export default function HallOfShameModule() {
   const [timeRange, setTimeRange] = useState<TimeRange>("this_week");
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [data, setData] = useState<HallOfShameData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = async (range: TimeRange) => {
+  const fetchData = async (range: TimeRange, year: number) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/hall-of-shame?timeRange=${range}`);
+      const res = await fetch(`/api/hall-of-shame?timeRange=${range}&year=${year}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error || "Failed to load Hall of Shame reports");
@@ -120,8 +151,8 @@ export default function HallOfShameModule() {
   };
 
   useEffect(() => {
-    fetchData(timeRange);
-  }, [timeRange]);
+    fetchData(timeRange, selectedYear);
+  }, [timeRange, selectedYear]);
 
   const formatMinutes = (minutes: number | null): string => {
     if (minutes === null || minutes === undefined) return "No data";
@@ -264,7 +295,7 @@ export default function HallOfShameModule() {
           <Button
             variant="outline"
             size="icon"
-            onClick={() => fetchData(timeRange)}
+            onClick={() => fetchData(timeRange, selectedYear)}
             disabled={loading}
             className="size-9 rounded-xl border-border/60 hover:bg-muted"
             title="Refresh metrics"
@@ -361,7 +392,7 @@ export default function HallOfShameModule() {
                 </div>
                 <CardTitle className="text-lg font-bold pt-2">Most Bug-Prone Systems</CardTitle>
                 <CardDescription className="text-xs">
-                  Highest number of tickets filed (heavy defect frequency)
+                  Highest number of bug tickets filed (excludes Human Error / Assistance Only)
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -373,9 +404,9 @@ export default function HallOfShameModule() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Tickets Filed:</span>
+                    <span className="text-xs text-muted-foreground">Bug Tickets:</span>
                     <Badge className="bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 text-xs font-bold">
-                      {categoryBottlenecks.volume?.ticketVolume ?? 0} ticket(s)
+                      {categoryBottlenecks.volume?.bugVolume ?? 0} bug(s)
                     </Badge>
                   </div>
                 </div>
@@ -388,9 +419,9 @@ export default function HallOfShameModule() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Tickets Filed:</span>
+                    <span className="text-xs text-muted-foreground">Bug Tickets:</span>
                     <Badge className="bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 text-xs font-bold">
-                      {pmBottlenecks.volume?.ticketVolume ?? 0} ticket(s)
+                      {pmBottlenecks.volume?.bugVolume ?? 0} bug(s)
                     </Badge>
                   </div>
                 </div>
@@ -515,7 +546,8 @@ export default function HallOfShameModule() {
                               return (
                                 <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs">
                                   <p className="font-bold text-foreground">{d.name}</p>
-                                  <p className="text-rose-500 font-medium">Tickets Filed: {d.ticketVolume}</p>
+                                  <p className="text-rose-500 font-medium">Bug Tickets: {d.bugVolume}</p>
+                                  <p className="text-muted-foreground">Total Tickets: {d.ticketVolume}</p>
                                   <p className="text-muted-foreground">Unresolved: {d.unresolvedCount}</p>
                                 </div>
                               );
@@ -523,14 +555,14 @@ export default function HallOfShameModule() {
                             return null;
                           }}
                         />
-                        <Bar dataKey="ticketVolume" radius={[6, 6, 0, 0]}>
+                        <Bar dataKey="bugVolume" radius={[6, 6, 0, 0]}>
                           {data.categories.rankings.highestVolume.map((entry, index) => (
                             <Cell
                               key={`cell-${index}`}
                               className={
-                                entry.ticketVolume >= 3
+                                entry.bugVolume >= 3
                                   ? "fill-rose-500"
-                                  : entry.ticketVolume >= 1
+                                  : entry.bugVolume >= 1
                                   ? "fill-orange-500"
                                   : "fill-muted-foreground/30"
                               }
@@ -657,6 +689,104 @@ export default function HallOfShameModule() {
                 </Card>
               </div>
 
+              {/* Per System Yearly Ticket Trend Line Graph */}
+              {data.yearlyTrends && (
+                <Card className="border-border/60 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                          <TrendingUp className="size-4 text-rose-500" />
+                          Yearly Ticket Trend by System / Project ({data.yearlyTrends.year})
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          Monthly number of tickets per system across {data.yearlyTrends.year}
+                        </CardDescription>
+                      </div>
+                      <select
+                        aria-label="Select year for system trend"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                        className="h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 w-fit"
+                      >
+                        {data.yearlyTrends.availableYears.map((yr) => (
+                          <option key={yr} value={yr}>
+                            Year {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="h-80 pt-2">
+                    {data.yearlyTrends.bySystem.series.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No system data available for this year.
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={data.yearlyTrends.bySystem.data}
+                          margin={{ top: 10, right: 20, left: -15, bottom: 10 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (active && payload && payload.length) {
+                                return (
+                                  <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs space-y-1">
+                                    <p className="font-bold text-foreground border-b border-border/60 pb-1">
+                                      {label} {data.yearlyTrends?.year}
+                                    </p>
+                                    {payload.map((entry) => (
+                                      <div key={String(entry.dataKey)} className="flex items-center justify-between gap-3">
+                                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                                          <span
+                                            className="size-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: entry.color }}
+                                          />
+                                          {entry.name}
+                                        </span>
+                                        <span className="font-mono font-semibold text-foreground">
+                                          {entry.value} ticket(s)
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: "11px" }} />
+                          {data.yearlyTrends.bySystem.series.map((sys, idx) => (
+                            <Line
+                              key={sys.id}
+                              type="monotone"
+                              dataKey={sys.id}
+                              name={sys.name}
+                              stroke={LINE_COLORS[idx % LINE_COLORS.length]}
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                              activeDot={{ r: 5 }}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Category Shame Leaderboard Table */}
               <Card className="border-border/60 shadow-xs">
                 <CardHeader className="pb-3">
@@ -699,7 +829,7 @@ export default function HallOfShameModule() {
                                 <div className="flex flex-col">
                                   <span className="font-semibold text-foreground flex items-center gap-2">
                                     {cat.name}
-                                    {idx === 0 && cat.ticketVolume > 0 && (
+                                    {idx === 0 && cat.bugVolume > 0 && (
                                       <Badge variant="outline" className="border-rose-500/30 text-rose-600 dark:text-rose-400 text-[10px] py-0">
                                         🚨 Highest Bugs
                                       </Badge>
@@ -723,10 +853,19 @@ export default function HallOfShameModule() {
                                 </div>
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">
-                                  {cat.ticketVolume}
-                                </span>
-                                <span className="text-xs text-muted-foreground ml-1">tickets</span>
+                                <div className="flex flex-col items-center">
+                                  <div>
+                                    <span className="font-mono font-bold text-sm text-rose-600 dark:text-rose-400">
+                                      {cat.ticketVolume}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground ml-1">tickets</span>
+                                  </div>
+                                  {cat.bugVolume !== cat.ticketVolume && (
+                                    <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
+                                      ({cat.bugVolume} bugs)
+                                    </span>
+                                  )}
+                                </div>
                               </TableCell>
                               <TableCell className="text-center">
                                 <Badge variant="outline" className="font-mono text-xs border-orange-500/30 text-orange-600 dark:text-orange-400">
@@ -795,7 +934,8 @@ export default function HallOfShameModule() {
                               return (
                                 <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs">
                                   <p className="font-bold text-foreground">{d.name}</p>
-                                  <p className="text-rose-500 font-medium">Tickets: {d.ticketVolume}</p>
+                                  <p className="text-rose-500 font-medium">Bug Tickets: {d.bugVolume}</p>
+                                  <p className="text-muted-foreground">Total Tickets: {d.ticketVolume}</p>
                                   <p className="text-muted-foreground">Scope: {d.assignedCategory}</p>
                                 </div>
                               );
@@ -803,7 +943,7 @@ export default function HallOfShameModule() {
                             return null;
                           }}
                         />
-                        <Bar dataKey="ticketVolume" className="fill-rose-500" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="bugVolume" className="fill-rose-500" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -923,6 +1063,104 @@ export default function HallOfShameModule() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Per PM Yearly Ticket Trend Line Graph */}
+              {data.yearlyTrends && (
+                <Card className="border-border/60 shadow-xs">
+                  <CardHeader className="pb-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                          <TrendingUp className="size-4 text-orange-500" />
+                          Yearly Ticket Trend by Project Manager ({data.yearlyTrends.year})
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          Monthly number of tickets handled per PM across {data.yearlyTrends.year}
+                        </CardDescription>
+                      </div>
+                      <select
+                        aria-label="Select year for PM trend"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                        className="h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 w-fit"
+                      >
+                        {data.yearlyTrends.availableYears.map((yr) => (
+                          <option key={yr} value={yr}>
+                            Year {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="h-80 pt-2">
+                    {data.yearlyTrends.byPm.series.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No PM data available for this year.
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={data.yearlyTrends.byPm.data}
+                          margin={{ top: 10, right: 20, left: -15, bottom: 10 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11 }}
+                            className="text-muted-foreground fill-muted-foreground"
+                          />
+                          <Tooltip
+                            content={({ active, payload, label }) => {
+                              if (active && payload && payload.length) {
+                                return (
+                                  <div className="rounded-xl border border-border bg-popover p-2.5 shadow-md text-xs space-y-1">
+                                    <p className="font-bold text-foreground border-b border-border/60 pb-1">
+                                      {label} {data.yearlyTrends?.year}
+                                    </p>
+                                    {payload.map((entry) => (
+                                      <div key={String(entry.dataKey)} className="flex items-center justify-between gap-3">
+                                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                                          <span
+                                            className="size-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: entry.color }}
+                                          />
+                                          {entry.name}
+                                        </span>
+                                        <span className="font-mono font-semibold text-foreground">
+                                          {entry.value} ticket(s)
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: "11px" }} />
+                          {data.yearlyTrends.byPm.series.map((pm, idx) => (
+                            <Line
+                              key={pm.id}
+                              type="monotone"
+                              dataKey={pm.id}
+                              name={pm.name}
+                              stroke={LINE_COLORS[idx % LINE_COLORS.length]}
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                              activeDot={{ r: 5 }}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
 
               {/* PM Shame Leaderboard Table */}
               <Card className="border-border/60 shadow-xs">

@@ -361,7 +361,7 @@ export default function TicketsModule() {
                           <div className="flex items-center gap-2">
                             {t.is_human_error && (
                               <Badge variant="outline" className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-[10px]">
-                                Human Error
+                                Human Error / Assistance Only
                               </Badge>
                             )}
                             {getPriorityBadge(t.priority)}
@@ -511,9 +511,8 @@ export default function TicketsModule() {
                           key={page}
                           variant={isCurrent ? "default" : "outline"}
                           size="icon"
-                          className={`size-8 text-xs rounded-xl ${
-                            isCurrent ? "bg-primary text-primary-foreground font-bold shadow-xs" : ""
-                          }`}
+                          className={`size-8 text-xs rounded-xl ${isCurrent ? "bg-primary text-primary-foreground font-bold shadow-xs" : ""
+                            }`}
                           onClick={() => setCurrentPage(page)}
                         >
                           {page}

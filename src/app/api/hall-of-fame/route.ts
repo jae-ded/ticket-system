@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { startOfWeek, endOfWeek, subWeeks, startOfMonth, endOfMonth } from "date-fns";
 
@@ -26,18 +27,22 @@ export async function GET(request: NextRequest) {
       !currentProfile ||
       (currentProfile.role !== "ADMIN" &&
         currentProfile.role !== "PM" &&
-        currentProfile.role !== "DEV")
+        currentProfile.role !== "DEV" &&
+        currentProfile.role !== "TECH")
     ) {
       return NextResponse.json(
-        { error: "Forbidden: Hall of Fame is restricted to DEV, PM, and ADMIN" },
+        { error: "Forbidden: Hall of Fame is restricted to DEV, PM, TECH, and ADMIN" },
         { status: 403 }
       );
     }
 
     const { searchParams } = new URL(request.url);
     const timeRange = searchParams.get("timeRange") || "this_week"; // this_week | last_week | this_month | all_time
-
     const now = new Date();
+    const yearParam = searchParams.get("year");
+    const selectedYear =
+      yearParam && !Number.isNaN(Number(yearParam)) ? Number(yearParam) : now.getFullYear();
+
     let startDate: Date | null = null;
     let endDate: Date | null = null;
 
@@ -54,8 +59,17 @@ export async function GET(request: NextRequest) {
     }
     // all_time leaves startDate and endDate as null
 
+    // Use service-role client after verifying DEV/PM/ADMIN role so all staff see complete rankings (bypassing per-user ticket RLS)
+    const db = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseAdminClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+        { auth: { autoRefreshToken: false, persistSession: false } }
+      )
+      : supabase;
+
     // 1. Fetch system types (categories)
-    const { data: systemTypes, error: stError } = await supabase
+    const { data: systemTypes, error: stError } = await db
       .from("system_types")
       .select("id, name, description");
 
@@ -64,7 +78,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Fetch all PM profiles
-    const { data: pmProfiles, error: pmError } = await supabase
+    const { data: pmProfiles, error: pmError } = await db
       .from("profiles")
       .select("id, full_name, email, avatar_url, role, assigned_system_type_id")
       .eq("role", "PM");
@@ -74,7 +88,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 3. Fetch staff profiles (to know non-client commenters)
-    const { data: staffProfiles } = await supabase
+    const { data: staffProfiles } = await db
       .from("profiles")
       .select("id, role");
     const staffIdSet = new Set(
@@ -84,9 +98,9 @@ export async function GET(request: NextRequest) {
     );
 
     // 4. Fetch tickets query with optional date bounds
-    let ticketsQuery = supabase
+    let ticketsQuery = db
       .from("tickets")
-      .select("id, ticket_number, title, status, priority, system_type_id, assigned_pm_id, created_at, updated_at");
+      .select("id, ticket_number, title, status, priority, system_type_id, assigned_pm_id, is_human_error, created_at, updated_at");
 
     if (startDate) {
       ticketsQuery = ticketsQuery.gte("created_at", startDate.toISOString());
@@ -107,7 +121,7 @@ export async function GET(request: NextRequest) {
     // 5. Fetch first comments for these tickets to calculate first response time
     const commentsByTicket: Record<string, { created_at: string; user_id: string }[]> = {};
     if (ticketIds.length > 0) {
-      const { data: comments } = await supabase
+      const { data: comments } = await db
         .from("ticket_comments")
         .select("ticket_id, user_id, created_at")
         .in("ticket_id", ticketIds)
@@ -172,6 +186,7 @@ export async function GET(request: NextRequest) {
     const categoryStats = (systemTypes || []).map((cat) => {
       const catTickets = ticketList.filter((t) => t.system_type_id === cat.id);
       const volume = catTickets.length;
+      const bugVolume = catTickets.filter((t) => !t.is_human_error).length;
 
       // Response times
       const responseTimes: number[] = [];
@@ -198,11 +213,11 @@ export async function GET(request: NextRequest) {
       const avgResolutionHours =
         resolutionTimes.length > 0
           ? Number(
-              (
-                resolutionTimes.reduce((a, b) => a + b, 0) /
-                resolutionTimes.length
-              ).toFixed(1)
-            )
+            (
+              resolutionTimes.reduce((a, b) => a + b, 0) /
+              resolutionTimes.length
+            ).toFixed(1)
+          )
           : null;
 
       const resolvedCount = catTickets.filter((t) => t.status === "RESOLVED").length;
@@ -212,6 +227,7 @@ export async function GET(request: NextRequest) {
         name: cat.name,
         description: cat.description,
         ticketVolume: volume,
+        bugVolume,
         respondedCount: responseTimes.length,
         avgResponseMinutes,
         resolvedCount,
@@ -222,7 +238,7 @@ export async function GET(request: NextRequest) {
     // ==========================================
     // B. CALCULATE PER PM
     // ==========================================
-    const { data: pmScopes } = await supabase
+    const { data: pmScopes } = await db
       .from("pm_system_scopes")
       .select("pm_id, system_type_id");
 
@@ -243,6 +259,7 @@ export async function GET(request: NextRequest) {
       );
 
       const volume = pmTickets.length;
+      const bugVolume = pmTickets.filter((t) => !t.is_human_error).length;
 
       const responseTimes: number[] = [];
       const resolutionTimes: number[] = [];
@@ -270,11 +287,11 @@ export async function GET(request: NextRequest) {
       const avgResolutionHours =
         resolutionTimes.length > 0
           ? Number(
-              (
-                resolutionTimes.reduce((a, b) => a + b, 0) /
-                resolutionTimes.length
-              ).toFixed(1)
-            )
+            (
+              resolutionTimes.reduce((a, b) => a + b, 0) /
+              resolutionTimes.length
+            ).toFixed(1)
+          )
           : null;
 
       const resolvedCount = pmTickets.filter((t) => t.status === "RESOLVED").length;
@@ -291,6 +308,7 @@ export async function GET(request: NextRequest) {
         avatarUrl: pm.avatar_url,
         assignedCategory,
         ticketVolume: volume,
+        bugVolume,
         respondedCount: responseTimes.length,
         avgResponseMinutes,
         resolvedCount,
@@ -310,10 +328,14 @@ export async function GET(request: NextRequest) {
       .filter((p) => p.avgResponseMinutes !== null)
       .sort((a, b) => (a.avgResponseMinutes ?? Infinity) - (b.avgResponseMinutes ?? Infinity));
 
-    // 2. Lowest Ticket Volume / Frequency ("Madalang magkaroon ng ticket")
-    // Fewest tickets filed is ranked #1 (indicates greatest stability & highest quality)
-    const categoryLowestVolume = [...categoryStats].sort((a, b) => a.ticketVolume - b.ticketVolume);
-    const pmLowestVolume = [...pmStats].sort((a, b) => a.ticketVolume - b.ticketVolume);
+    // 2. Lowest Bug Volume / Cleanest (excludes Human Error / Assistance Only tickets)
+    // Fewest actual bugs filed is ranked #1 (indicates greatest stability & highest quality)
+    const categoryLowestVolume = [...categoryStats].sort(
+      (a, b) => a.bugVolume - b.bugVolume || a.ticketVolume - b.ticketVolume
+    );
+    const pmLowestVolume = [...pmStats].sort(
+      (a, b) => a.bugVolume - b.bugVolume || a.ticketVolume - b.ticketVolume
+    );
 
     // 3. Fastest Resolution (Lowest avgResolutionHours)
     const categoryFastestResolution = [...categoryStats]
@@ -327,6 +349,67 @@ export async function GET(request: NextRequest) {
     // Summary counts
     const totalTicketsInPeriod = ticketList.length;
     const resolvedInPeriod = ticketList.filter((t) => t.status === "RESOLVED").length;
+
+    // ==========================================
+    // D. YEARLY TICKET TRENDS (PER SYSTEM & PER PM)
+    // ==========================================
+    const { data: allTicketsForYearly } = await db
+      .from("tickets")
+      .select("id, system_type_id, assigned_pm_id, created_at");
+
+    const allYearlyTickets = allTicketsForYearly || [];
+    const yearsSet = new Set<number>([now.getFullYear(), selectedYear]);
+    for (const t of allYearlyTickets) {
+      if (t.created_at) {
+        const y = new Date(t.created_at).getFullYear();
+        if (!Number.isNaN(y)) yearsSet.add(y);
+      }
+    }
+    const availableYears = Array.from(yearsSet).sort((a, b) => b - a);
+
+    const monthLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const yearTickets = allYearlyTickets.filter(
+      (t) => t.created_at && new Date(t.created_at).getFullYear() === selectedYear
+    );
+
+    const systemSeries = (systemTypes || []).map((s) => ({
+      id: s.id,
+      name: s.name,
+    }));
+
+    const systemMonthlyData = monthLabels.map((month, monthIdx) => {
+      const row: Record<string, string | number> = { month };
+      const monthTickets = yearTickets.filter(
+        (t) => new Date(t.created_at).getMonth() === monthIdx
+      );
+      for (const s of systemSeries) {
+        row[s.id] = monthTickets.filter((t) => t.system_type_id === s.id).length;
+      }
+      return row;
+    });
+
+    const pmSeries = (pmProfiles || []).map((pm) => ({
+      id: pm.id,
+      name: pm.full_name || pm.email.split("@")[0],
+    }));
+
+    const pmMonthlyData = monthLabels.map((month, monthIdx) => {
+      const row: Record<string, string | number> = { month };
+      const monthTickets = yearTickets.filter(
+        (t) => new Date(t.created_at).getMonth() === monthIdx
+      );
+      for (const pm of pmProfiles || []) {
+        const pmScopeSet =
+          scopesByPm[pm.id] ||
+          new Set(pm.assigned_system_type_id ? [pm.assigned_system_type_id] : []);
+        row[pm.id] = monthTickets.filter(
+          (t) =>
+            t.assigned_pm_id === pm.id ||
+            (!t.assigned_pm_id && pmScopeSet.has(t.system_type_id))
+        ).length;
+      }
+      return row;
+    });
 
     return NextResponse.json({
       timeRange,
@@ -354,6 +437,18 @@ export async function GET(request: NextRequest) {
           fastestResponse: pmFastestResponse,
           lowestVolume: pmLowestVolume,
           fastestResolution: pmFastestResolution,
+        },
+      },
+      yearlyTrends: {
+        year: selectedYear,
+        availableYears,
+        bySystem: {
+          series: systemSeries,
+          data: systemMonthlyData,
+        },
+        byPm: {
+          series: pmSeries,
+          data: pmMonthlyData,
         },
       },
     });
