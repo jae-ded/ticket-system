@@ -136,6 +136,51 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: true, message: "All marked as read" });
     }
 
+    if (Array.isArray(body.notificationIds) && body.notificationIds.length > 0) {
+      const ids = body.notificationIds.filter(
+        (id: unknown): id is string => typeof id === "string" && id.length > 0
+      );
+
+      if (ids.length > 0) {
+        const { data: targets } = await supabase
+          .from("notifications")
+          .select("id, group_key, ticket_id")
+          .in("id", ids)
+          .eq("user_id", user.id);
+
+        const groupKeys = Array.from(
+          new Set((targets || []).map((t) => t.group_key).filter(Boolean))
+        ) as string[];
+        const ticketIds = Array.from(
+          new Set((targets || []).map((t) => t.ticket_id).filter(Boolean))
+        ) as string[];
+
+        await supabase
+          .from("notifications")
+          .update({ is_read: true })
+          .in("id", ids)
+          .eq("user_id", user.id);
+
+        if (groupKeys.length > 0) {
+          await supabase
+            .from("notifications")
+            .update({ is_read: true })
+            .in("group_key", groupKeys)
+            .eq("user_id", user.id);
+        }
+
+        if (ticketIds.length > 0) {
+          await supabase
+            .from("notifications")
+            .update({ is_read: true })
+            .in("ticket_id", ticketIds)
+            .eq("user_id", user.id);
+        }
+      }
+
+      return NextResponse.json({ success: true, message: "Matching notifications marked as read" });
+    }
+
     if (body.notificationId) {
       const { data: target } = await supabase
         .from("notifications")

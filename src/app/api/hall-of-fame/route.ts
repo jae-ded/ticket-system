@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
     // 4. Fetch tickets query with optional date bounds
     let ticketsQuery = db
       .from("tickets")
-      .select("id, ticket_number, title, status, priority, system_type_id, assigned_pm_id, is_human_error, created_at, updated_at");
+      .select("id, ticket_number, title, status, priority, system_type_id, assigned_pm_id, is_human_error, rating, created_at, updated_at");
 
     if (startDate) {
       ticketsQuery = ticketsQuery.gte("created_at", startDate.toISOString());
@@ -117,6 +117,23 @@ export async function GET(request: NextRequest) {
 
     const ticketList = tickets || [];
     const ticketIds = ticketList.map((t) => t.id);
+
+    // 4b. Fetch rated tickets separately filtered by rated_at (so tickets created earlier but rated in this period still count)
+    const { data: ratedTicketsRaw } = await db
+      .from("tickets")
+      .select("id, system_type_id, rating, rated_at, updated_at")
+      .not("rating", "is", null);
+
+    const ratedTicketsInPeriod = (ratedTicketsRaw || []).filter((t) => {
+      if (typeof t.rating !== "number" || t.rating < 1 || t.rating > 5) return false;
+      if (!startDate && !endDate) return true;
+      const tsRaw = t.rated_at || t.updated_at;
+      if (!tsRaw) return false;
+      const ts = new Date(tsRaw).getTime();
+      if (startDate && ts < startDate.getTime()) return false;
+      if (endDate && ts > endDate.getTime()) return false;
+      return true;
+    });
 
     // 5. Fetch first comments for these tickets to calculate first response time
     const commentsByTicket: Record<string, { created_at: string; user_id: string }[]> = {};
@@ -222,6 +239,15 @@ export async function GET(request: NextRequest) {
 
       const resolvedCount = catTickets.filter((t) => t.status === "RESOLVED").length;
 
+      const ratings = ratedTicketsInPeriod
+        .filter((t) => t.system_type_id === cat.id)
+        .map((t) => t.rating as number);
+      const ratedCount = ratings.length;
+      const avgRating =
+        ratedCount > 0
+          ? Number((ratings.reduce((a, b) => a + b, 0) / ratedCount).toFixed(1))
+          : null;
+
       return {
         id: cat.id,
         name: cat.name,
@@ -232,6 +258,8 @@ export async function GET(request: NextRequest) {
         avgResponseMinutes,
         resolvedCount,
         avgResolutionHours,
+        ratedCount,
+        avgRating,
       };
     });
 
@@ -342,6 +370,15 @@ export async function GET(request: NextRequest) {
       .filter((c) => c.avgResolutionHours !== null)
       .sort((a, b) => (a.avgResolutionHours ?? Infinity) - (b.avgResolutionHours ?? Infinity));
 
+    // 4. Highest Client Rating per System/Project (Highest avgRating, tie-break by ratedCount)
+    const categoryHighestRated = [...categoryStats]
+      .filter((c) => c.avgRating !== null)
+      .sort(
+        (a, b) =>
+          (b.avgRating ?? 0) - (a.avgRating ?? 0) ||
+          b.ratedCount - a.ratedCount
+      );
+
     const pmFastestResolution = [...pmStats]
       .filter((p) => p.avgResolutionHours !== null)
       .sort((a, b) => (a.avgResolutionHours ?? Infinity) - (b.avgResolutionHours ?? Infinity));
@@ -429,6 +466,7 @@ export async function GET(request: NextRequest) {
           fastestResponse: categoryFastestResponse,
           lowestVolume: categoryLowestVolume,
           fastestResolution: categoryFastestResolution,
+          highestRated: categoryHighestRated,
         },
       },
       pms: {

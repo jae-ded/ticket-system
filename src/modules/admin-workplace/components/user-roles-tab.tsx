@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +22,14 @@ interface UserProfileItem {
   full_name: string;
   email: string;
   role: string;
+  is_active?: boolean;
 }
 
 export function UserRolesTab() {
   const [users, setUsers] = useState<UserProfileItem[]>([]);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -77,6 +80,30 @@ export function UserRolesTab() {
     }
   };
 
+  const handleToggleActive = async (userId: string, nextActive: boolean) => {
+    setUpdatingId(userId);
+    try {
+      const res = await fetch("/api/admin-workplace", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, isActive: nextActive }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update account status");
+      }
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === userId ? { ...item, is_active: nextActive } : item
+        )
+      );
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Error updating account status");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetUser || !newPassword.trim()) return;
@@ -119,7 +146,12 @@ export function UserRolesTab() {
       u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
       u.email?.toLowerCase().includes(search.toLowerCase());
     const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const isActive = u.is_active !== false;
+    const matchesStatus =
+      statusFilter === "ALL" ||
+      (statusFilter === "ACTIVE" && isActive) ||
+      (statusFilter === "INACTIVE" && !isActive);
+    return matchesSearch && matchesRole && matchesStatus;
   });
 
   const totalPages = Math.ceil(filteredUsers.length / rowsPerPage) || 1;
@@ -165,6 +197,18 @@ export function UserRolesTab() {
             <option value="TECH">Tech Support (TECH)</option>
             <option value="ADMIN">Administrator</option>
           </select>
+          <select
+            className="h-8 rounded-lg border border-input bg-background px-3 py-1 text-xs outline-none"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="ALL">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
         </div>
       </div>
 
@@ -191,7 +235,7 @@ export function UserRolesTab() {
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/20 transition-colors"
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground truncate">
                         {u.full_name}
                       </span>
@@ -201,11 +245,45 @@ export function UserRolesTab() {
                       >
                         {u.role}
                       </Badge>
+                      <Badge
+                        variant="outline"
+                        className={
+                          u.is_active !== false
+                            ? "text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "text-[10px] border-destructive/40 bg-destructive/10 text-destructive"
+                        }
+                      >
+                        {u.is_active !== false ? "Active" : "Inactive"}
+                      </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{u.email}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 sm:self-center">
+                    {/* Account Active/Inactive Toggle */}
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[10px] text-muted-foreground font-medium">
+                        Login Access
+                      </span>
+                      <div className="h-8 flex items-center gap-2 rounded-lg border border-input bg-background px-2.5">
+                        <Switch
+                          checked={u.is_active !== false}
+                          disabled={updatingId === u.id}
+                          onCheckedChange={(checked) => handleToggleActive(u.id, Boolean(checked))}
+                          aria-label={`Toggle login access for ${u.full_name}`}
+                        />
+                        <span
+                          className={`text-xs font-medium min-w-[46px] ${
+                            u.is_active !== false
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {u.is_active !== false ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                    </div>
+
                     {/* Role selection */}
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[10px] text-muted-foreground font-medium">

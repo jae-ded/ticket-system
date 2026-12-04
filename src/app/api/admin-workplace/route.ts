@@ -249,6 +249,7 @@ export async function PATCH(request: NextRequest) {
       systemId,
       userId,
       role,
+      isActive,
       assignedSystemTypeId,
       assignedSystemTypeIds,
       name,
@@ -284,6 +285,24 @@ export async function PATCH(request: NextRequest) {
 
     if (!userId) {
       return NextResponse.json({ error: "User ID or System ID is required" }, { status: 400 });
+    }
+
+    // Handle Active/Inactive toggle for a user account
+    if (typeof isActive === "boolean") {
+      const { data: statusData, error: statusError } = await supabase.rpc(
+        "admin_set_user_active",
+        {
+          target_user_id: userId,
+          new_is_active: isActive,
+        }
+      );
+
+      if (statusError) {
+        return NextResponse.json({ error: statusError.message }, { status: 400 });
+      }
+
+      const updatedUser = Array.isArray(statusData) ? statusData[0] : statusData;
+      return NextResponse.json({ success: true, user: updatedUser });
     }
 
     // Handle multi-system scopes for PM or TECH (assignedSystemTypeIds array)

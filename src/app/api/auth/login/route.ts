@@ -62,9 +62,24 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, is_active")
       .eq("id", data.user.id)
       .single();
+
+    if (profile && profile.is_active === false) {
+      await supabase.auth.signOut();
+      response.cookies.set("remember_me", "", {
+        path: "/",
+        maxAge: 0,
+      });
+      return NextResponse.json(
+        { error: "Your account is currently inactive. Please contact an administrator." },
+        {
+          status: 403,
+          headers: response.headers,
+        }
+      );
+    }
 
     const role = profile?.role || "CLIENT";
 

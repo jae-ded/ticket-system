@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, User, Sun, Moon } from "lucide-react";
+import { LogOut, User, Sun, Moon, Trophy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/components/shared/theme-provider";
 import { NotificationBell } from "@/components/shared/notification-bell";
@@ -57,6 +57,11 @@ export function NavUser({ user }: { user: HeaderUser }) {
     : "US";
 
   const nextModeName = isDark ? "Light Mode" : "Dark Mode";
+  const canViewTopRated =
+    user.role === "ADMIN" ||
+    user.role === "PM" ||
+    user.role === "DEV" ||
+    user.role === "TECH";
 
   return (
     <div className="flex items-center gap-1.5">
@@ -101,6 +106,16 @@ export function NavUser({ user }: { user: HeaderUser }) {
             <User className="size-4 mr-2" />
             Profile
           </DropdownMenuItem>
+
+          {canViewTopRated && (
+            <DropdownMenuItem
+              className="cursor-pointer"
+              onClick={() => router.push("/top-rated")}
+            >
+              <Trophy className="size-4 mr-2 text-amber-500" />
+              Top Rated
+            </DropdownMenuItem>
+          )}
 
           {/* Menu item that switches its name, icon, and function based on active mode */}
           <DropdownMenuItem

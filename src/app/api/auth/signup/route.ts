@@ -39,14 +39,18 @@ export async function POST(request: NextRequest) {
 
       const { data: existingProfile } = await adminClient
         .from("profiles")
-        .select("id")
+        .select("id, is_active")
         .ilike("email", normalizedEmail)
         .limit(1)
         .maybeSingle();
 
       if (existingProfile) {
+        const errMsg =
+          existingProfile.is_active === false
+            ? "This email belongs to a deactivated account and cannot be used to register again."
+            : DUPLICATE_EMAIL_ERROR;
         return NextResponse.json(
-          { error: DUPLICATE_EMAIL_ERROR },
+          { error: errMsg },
           { status: 409 }
         );
       }
