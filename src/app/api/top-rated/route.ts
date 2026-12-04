@@ -88,14 +88,14 @@ export async function GET(request: NextRequest) {
         )
       : supabase;
 
-    // 1. Fetch all PM profiles
-    const { data: pmProfiles, error: pmErr } = await db
+    // 1. Fetch all PM and TECH profiles
+    const { data: rankedProfiles, error: profileErr } = await db
       .from("profiles")
-      .select("id, full_name, email, avatar_url, assigned_system_type_id")
-      .eq("role", "PM");
+      .select("id, full_name, email, avatar_url, role, assigned_system_type_id")
+      .in("role", ["PM", "TECH"]);
 
-    if (pmErr) {
-      return NextResponse.json({ error: pmErr.message }, { status: 500 });
+    if (profileErr) {
+      return NextResponse.json({ error: profileErr.message }, { status: 500 });
     }
 
     // 2. Fetch all system types
@@ -112,10 +112,11 @@ export async function GET(request: NextRequest) {
       systemNameById.set(s.id, s.name);
     }
 
-    // 3. Fetch PM scopes
-    const { data: pmScopes } = await db
-      .from("pm_system_scopes")
-      .select("pm_id, system_type_id");
+    // 3. Fetch PM and TECH scopes
+    const [{ data: pmScopes }, { data: techScopes }] = await Promise.all([
+      db.from("pm_system_scopes").select("pm_id, system_type_id"),
+      db.from("tech_system_scopes").select("tech_id, system_type_id"),
+    ]);
 
     const scopesByPm = new Map<string, Set<string>>();
     for (const row of pmScopes || []) {
@@ -123,6 +124,14 @@ export async function GET(request: NextRequest) {
         scopesByPm.set(row.pm_id, new Set());
       }
       scopesByPm.get(row.pm_id)!.add(row.system_type_id);
+    }
+
+    const scopesByTech = new Map<string, Set<string>>();
+    for (const row of techScopes || []) {
+      if (!scopesByTech.has(row.tech_id)) {
+        scopesByTech.set(row.tech_id, new Set());
+      }
+      scopesByTech.get(row.tech_id)!.add(row.system_type_id);
     }
 
     // 4. Fetch rated tickets
@@ -164,12 +173,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 5. Compute per-PM score:
-    // Sum of stars across each system in PM's scope / Number of systems in PM's scope
-    const rankings = (pmProfiles || []).map((pm) => {
-      const scopeSet = new Set<string>(scopesByPm.get(pm.id) || []);
-      if (scopeSet.size === 0 && pm.assigned_system_type_id) {
-        scopeSet.add(pm.assigned_system_type_id);
+    // 5. Compute per-PM & per-TECH score:
+    // Sum of stars across each system in user's scope / Number of systems in user's scope
+    const rankings = (rankedProfiles || []).map((member) => {
+      const scopeSource = member.role === "TECH" ? scopesByTech : scopesByPm;
+      const scopeSet = new Set<string>(scopeSource.get(member.id) || []);
+      if (scopeSet.size === 0 && member.assigned_system_type_id) {
+        scopeSet.add(member.assigned_system_type_id);
       }
 
       const scopedSystemIds = Array.from(scopeSet);
@@ -202,10 +212,11 @@ export async function GET(request: NextRequest) {
         ratedTicketsCount > 0 ? Number((rawStars / ratedTicketsCount).toFixed(1)) : null;
 
       return {
-        id: pm.id,
-        name: pm.full_name || pm.email.split("@")[0],
-        email: pm.email,
-        avatarUrl: pm.avatar_url || null,
+        id: member.id,
+        name: member.full_name || member.email.split("@")[0],
+        email: member.email,
+        role: member.role as "PM" | "TECH",
+        avatarUrl: member.avatar_url || null,
         scopeCount,
         systems,
         rawStars,

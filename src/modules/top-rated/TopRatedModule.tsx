@@ -41,6 +41,7 @@ interface PmRatingRank {
   id: string;
   name: string;
   email: string;
+  role?: "PM" | "TECH";
   avatarUrl: string | null;
   scopeCount: number;
   systems: SystemStarBreakdown[];
@@ -429,7 +430,7 @@ export default function TopRatedModule() {
 
           {pm ? (
             <>
-              {/* PM Identity */}
+              {/* Member Identity */}
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar className="size-11 border-2 border-border shrink-0">
                   <AvatarImage src={pm.avatarUrl || undefined} alt={pm.name} />
@@ -438,9 +439,21 @@ export default function TopRatedModule() {
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
-                  <h3 className="text-base font-extrabold tracking-tight uppercase text-foreground truncate">
-                    {pm.name}
-                  </h3>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h3 className="text-base font-extrabold tracking-tight uppercase text-foreground truncate">
+                      {pm.name}
+                    </h3>
+                    <Badge
+                      variant="outline"
+                      className={`text-[9px] uppercase font-mono shrink-0 ${
+                        pm.role === "TECH"
+                          ? "border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                          : "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300"
+                      }`}
+                    >
+                      {pm.role === "TECH" ? "Tech" : "PM"}
+                    </Badge>
+                  </div>
                   <p className="text-[11px] text-muted-foreground truncate">{pm.email}</p>
                 </div>
               </div>
@@ -508,7 +521,7 @@ export default function TopRatedModule() {
             </>
           ) : (
             <div className="py-10 text-center text-xs text-muted-foreground">
-              No PM ranked yet
+              No member ranked yet
             </div>
           )}
         </CardContent>
@@ -537,7 +550,7 @@ export default function TopRatedModule() {
                 variant="outline"
                 className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold uppercase"
               >
-                PM Leaderboard
+                PM &amp; Tech Leaderboard
               </Badge>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground">
@@ -590,7 +603,7 @@ export default function TopRatedModule() {
               <div className="relative flex-1 sm:w-64">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
                 <Input
-                  placeholder="Search PM or system..."
+                  placeholder="Search PM, Tech, or system..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-8 h-8 text-xs rounded-lg"
@@ -683,7 +696,7 @@ export default function TopRatedModule() {
               <div>
                 <CardTitle className="text-sm font-bold uppercase tracking-wide flex items-center gap-2">
                   <Trophy className="size-4 text-amber-500" />
-                  PM Ratings Leaderboard ({filteredRankings.length})
+                  PM &amp; Tech Ratings Leaderboard ({filteredRankings.length})
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Ranked by Total Stars (Sum of System Stars ÷ Number of Scoped Systems)
@@ -697,7 +710,7 @@ export default function TopRatedModule() {
             <CardContent className="p-0">
               {filteredRankings.length === 0 ? (
                 <div className="p-10 text-center text-xs text-muted-foreground">
-                  No Project Managers match your current filter.
+                  No PM or Tech Support members match your current filter.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -705,7 +718,7 @@ export default function TopRatedModule() {
                     <TableHeader className="bg-muted/40">
                       <TableRow>
                         <TableHead className="w-20 text-center">Rank</TableHead>
-                        <TableHead>Project Manager</TableHead>
+                        <TableHead>PM / Tech Support</TableHead>
                         <TableHead>Systems / Scope</TableHead>
                         <TableHead className="text-center">Rated Tickets</TableHead>
                         <TableHead className="text-right pr-6">Total Stars</TableHead>
@@ -758,9 +771,21 @@ export default function TopRatedModule() {
                                   </AvatarFallback>
                                 </Avatar>
                                 <div className="min-w-0">
-                                  <p className="text-sm font-semibold text-foreground truncate">
-                                    {pm.name}
-                                  </p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="text-sm font-semibold text-foreground truncate">
+                                      {pm.name}
+                                    </p>
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-[9px] uppercase font-mono py-0 shrink-0 ${
+                                        pm.role === "TECH"
+                                          ? "border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                                          : "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300"
+                                      }`}
+                                    >
+                                      {pm.role === "TECH" ? "Tech" : "PM"}
+                                    </Badge>
+                                  </div>
                                   <p className="text-[11px] text-muted-foreground truncate">
                                     {pm.email}
                                   </p>
