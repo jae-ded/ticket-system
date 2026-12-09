@@ -378,7 +378,20 @@ export async function PATCH(
       updated_at: new Date().toISOString(),
     };
 
-    if (status) updatePayload.status = status;
+    const { data: actingProfile } = await supabase
+      .from("profiles")
+      .select("id, role, full_name")
+      .eq("id", user.id)
+      .single();
+
+    if (status) {
+      updatePayload.status = status;
+      if (status === "RESOLVED") {
+        updatePayload.resolved_by = user.id;
+      } else if (status === "OPEN" || status === "CONFIRMED_BUG" || status === "IN_DEVELOPMENT") {
+        updatePayload.resolved_by = null;
+      }
+    }
     if (priority) updatePayload.priority = priority;
     if (assignedDevId !== undefined) updatePayload.assigned_dev_id = assignedDevId;
     if (pmNotes !== undefined) updatePayload.pm_notes = pmNotes;
@@ -390,19 +403,23 @@ export async function PATCH(
       updatePayload.is_human_error = Boolean(is_human_error);
     }
 
-    // Ticket Transfer to another system (Only PM and ADMIN)
+    // Record the handling PM on the ticket so if multiple PMs share a system,
+    // credit goes strictly to the PM who triaged/assigned/resolved it.
+    if (
+      actingProfile?.role === "PM" &&
+      !systemTypeId &&
+      (status !== undefined || assignedDevId !== undefined || pmNotes !== undefined)
+    ) {
+      updatePayload.assigned_pm_id = user.id;
+    }
+
+    // Ticket Transfer to another system (Only PM, TECH, and ADMIN)
     let transferNotice: { oldSystemName: string; newSystemName: string } | null = null;
     if (systemTypeId) {
-      const { data: userProfile } = await supabase
-        .from("profiles")
-        .select("id, role, full_name")
-        .eq("id", user.id)
-        .single();
-
       if (
-        userProfile?.role !== "PM" &&
-        userProfile?.role !== "ADMIN" &&
-        userProfile?.role !== "TECH"
+        actingProfile?.role !== "PM" &&
+        actingProfile?.role !== "ADMIN" &&
+        actingProfile?.role !== "TECH"
       ) {
         return NextResponse.json(
           { error: "Only Heads, Tech Support, and Admins can transfer tickets to another system." },
