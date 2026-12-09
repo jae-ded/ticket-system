@@ -497,7 +497,9 @@ export default function TopRatedModule() {
                   <div className="flex items-center gap-1.5">
                     <Layers className="size-3.5 shrink-0" />
                     <span>
-                      {pm.rawStars}★ ÷ {pm.scopeCount || 1} system{pm.scopeCount === 1 ? "" : "s"}
+                      {pm.role === "TECH"
+                        ? `${pm.rawStars}★ resolved by tech`
+                        : `${pm.rawStars}★ ÷ ${pm.scopeCount || 1} system${pm.scopeCount === 1 ? "" : "s"}`}
                     </span>
                   </div>
                   {pm.latestRatedAt && (
@@ -554,7 +556,7 @@ export default function TopRatedModule() {
               </Badge>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Score = Sum of Stars across handled systems ÷ Number of handled systems
+              PM: Stars across handled tickets/systems ÷ Scoped Systems &bull; Tech Support: Stars from tickets resolved directly
             </p>
           </div>
         </div>
@@ -699,7 +701,7 @@ export default function TopRatedModule() {
                   PM &amp; Tech Ratings Leaderboard ({filteredRankings.length})
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Ranked by Total Stars (Sum of System Stars ÷ Number of Scoped Systems)
+                  PM: Sum of Stars ÷ Scoped Systems (attributed to handling PM) &bull; Tech: Stars from resolved tickets
                 </CardDescription>
               </div>
               <Badge variant="outline" className="text-[11px] font-mono self-start sm:self-auto">
@@ -823,7 +825,9 @@ export default function TopRatedModule() {
                                   {pm.ratedTicketsCount}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground">
-                                  {pm.rawStars}★ ÷ {pm.scopeCount || 1} sys
+                                  {pm.role === "TECH"
+                                    ? `${pm.rawStars}★ resolved`
+                                    : `${pm.rawStars}★ ÷ ${pm.scopeCount || 1} sys`}
                                 </span>
                               </div>
                             </TableCell>
